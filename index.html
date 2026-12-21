@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<title>Schedule Health Check: DCMA 14-point assessment for P6 schedules</title>
+<meta name="description" content="Drop in a Primavera P6 .xer file and get the DCMA 14-point assessment, with the activities behind every failed check and how to fix them. Runs in your browser. Your schedule is never uploaded.">
+<meta property="og:title" content="Schedule Health Check">
+<meta property="og:description" content="DCMA 14-point check for P6 schedules, with the activities behind every failure and how to fix them. Runs in your browser.">
+<meta property="og:url" content="https://iseetpanja212.github.io/schedule-health-check/">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <img src="favicon.svg" alt="" width="36" height="36">
+      <div>
+        <h1>Schedule Health Check</h1>
+        <p>The DCMA 14-point assessment for Primavera P6 schedules, with the activities behind every failure and how to fix them.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="intro" class="card drop-card">
+    <label id="drop" class="drop" for="file">
+      <input id="file" type="file" accept=".xer" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 31V11m0 0-8 8m8-8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 30v6a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      <strong>Drop a P6 .xer file here</strong>
+      <span>or click to choose one. It's read in your browser and never uploaded.</span>
+    </label>
+    <div class="intro-side">
+      <button id="sample" class="btn">Try a sample schedule</button>
+      <p class="fine">A made-up community center build with 74 activities and some common problems planted in it.</p>
+      <p class="fine">To export from P6: File, Export, Primavera PM (XER), then pick the project.</p>
+    </div>
+    <p id="load-msg" class="msg" aria-live="polite"></p>
+  </section>
+
+  <section id="results" hidden>
+    <div class="card summary">
+      <div class="score">
+        <div id="score-ring" class="ring"><span id="score-num">0</span><small id="score-of">of 13</small></div>
+        <div>
+          <h2 id="proj-name">Project</h2>
+          <p id="score-line" class="lead"></p>
+        </div>
+      </div>
+      <dl class="facts">
+        <div><dt>Data date</dt><dd id="f-dd"></dd></div>
+        <div><dt>Forecast finish</dt><dd id="f-ff"></dd></div>
+        <div><dt>Must finish by</dt><dd id="f-mf"></dd></div>
+        <div><dt>Activities</dt><dd id="f-act"></dd></div>
+        <div><dt>Incomplete</dt><dd id="f-inc"></dd></div>
+        <div><dt>Relationships checked</dt><dd id="f-rel"></dd></div>
+      </dl>
+      <div class="sum-actions">
+        <select id="project-pick" hidden aria-label="Project in this file"></select>
+        <button id="xlsx" class="btn">Download Excel report</button>
+        <button id="again" class="btn ghost">Check another file</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div id="cards" class="cards" role="list"></div>
+      <article id="detail" class="card detail" aria-live="polite"></article>
+    </div>
+
+    <details class="card narrative" id="narrative">
+      <summary>Write a summary with your local AI model (optional)</summary>
+      <p class="fine">If you run LM Studio or Ollama, your own model can turn these results into a short write-up for a schedule review. Only the check results are sent, and only to your computer.</p>
+      <div class="nar-row">
+        <select id="preset" aria-label="App"><option value="lmstudio">LM Studio</option><option value="ollama">Ollama</option></select>
+        <select id="model" aria-label="Model" disabled><option>Connect first</option></select>
+        <button id="connect" class="btn ghost">Connect</button>
+        <button id="write" class="btn" disabled>Write summary</button>
+      </div>
+      <p id="nar-msg" class="msg"></p>
+      <div id="nar-out" class="nar-out" hidden></div>
+      <button id="nar-copy" class="btn ghost small" hidden>Copy</button>
+    </details>
+  </section>
+
+  <section class="about">
+    <h2>About this check</h2>
+    <p>The Defense Contract Management Agency's 14-point assessment is the most widely used test of whether a CPM schedule is built well enough to trust. Passing it doesn't make a schedule right, but failing it is a reliable sign that float, the critical path or the forecast finish can't be taken at face value. The thresholds here are the commonly published ones. Treat them as a starting point for questions, not a verdict.</p>
+    <p><b>How it reads your file:</b> float, dates and progress come straight from the P6 export. Planned dates in P6 are used as the baseline for checks 11 and 14. The critical path test reschedules the remaining work with its own engine on a Monday to Friday calendar, then adds a 600-day delay to the first activity on the path driving the finish date.</p>
+    <p class="fine">Built by <a href="https://www.linkedin.com/in/iseetpanja/">Iseet Panja</a>. Free and open source on <a href="https://github.com/IseetPanja212/schedule-health-check">GitHub</a>. No tracking, and the page can't send your file anywhere.</p>
+  </section>
+</main>
+</body>
+</html>
