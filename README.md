@@ -1,5 +1,7 @@
 # Schedule Health Check
 
+[![Tests](https://github.com/IseetPanja212/schedule-health-check/actions/workflows/tests.yml/badge.svg)](https://github.com/IseetPanja212/schedule-health-check/actions/workflows/tests.yml)
+
 Drop in a Primavera P6 `.xer` file and get the DCMA 14-point schedule assessment. Every failed check lists the activities behind it, explains why it matters and says how to fix it. The file is read in your browser and never uploaded.
 
 **Try it:** https://iseetpanja212.github.io/schedule-health-check/ (there's a sample schedule if you don't have an XER handy)
@@ -40,6 +42,17 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 - **Hard constraints** are Start on, Start on or before, Finish on, Finish on or before, Mandatory start and Mandatory finish.
 - **Critical path test:** the tool reschedules the remaining work with its own small CPM engine (`js/cpm.js`), traces the path that drives the finish date, adds 600 days to the first activity on it, and checks that the finish moves by 600 days. It also fails if that path doesn't start at the data date, which is what happens when a mandatory constraint cuts it off. The engine uses a Monday to Friday calendar and ignores holidays, which doesn't affect this test because only the change in the finish date matters.
 
+## Python version
+
+`python/` has the same checker as a Python package and command-line tool. It's handy for checking a folder of schedules at once, or for stopping a bad update in an automated process with `--strict`:
+
+```
+pip install ./python
+schedule-health update-14.xer update-15.xer --excel reports/ --strict
+```
+
+A parity test runs the JavaScript and Python versions side by side on the same files and checks that every result matches, down to the activity list. See [python/README.md](python/README.md).
+
 ## Optional: a written summary from your own AI model
 
 If you run LM Studio or Ollama, the tool can ask your local model to turn the results into a short write-up for a schedule review. Only the check results are sent, and only to `localhost`. The page's Content Security Policy blocks every other address, so neither the schedule nor the results can leave your computer.
@@ -63,9 +76,12 @@ There's no build step and no dependencies.
 ## Tests
 
 ```
-npm test               # unit tests (Node 20+)
-python3 tests/e2e.py   # browser test (needs Playwright)
+npm test                                          # unit tests (Node 20+)
+cd python && python -m unittest discover tests    # Python tests, including parity with the web version
+python3 tests/e2e.py                              # browser test (needs Playwright)
 ```
+
+The unit and Python tests run on every push through GitHub Actions.
 
 The unit tests check every planted problem in the sample, the critical path test against a mandatory constraint, CPM math for each relationship type, and XER parsing edge cases. The browser test loads the sample, clicks through the checks, uploads a file, checks that a bad file shows an error, downloads the Excel report and opens it, and makes sure the page fits on a phone.
 
