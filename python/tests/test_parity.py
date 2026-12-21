@@ -15,7 +15,7 @@ SAMPLE = REPO / "samples" / "riverside-community-center.xer"
 
 def js_results(path, mutate=None):
     cmd = ["node", str(REPO / "tools" / "dump-results.mjs"), str(path)] + ([json.dumps(mutate)] if mutate else [])
-    return json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
+    return json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8").stdout)
 
 
 def py_results(project):
