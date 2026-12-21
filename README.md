@@ -42,6 +42,10 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 - **Hard constraints** are Start on, Start on or before, Finish on, Finish on or before, Mandatory start and Mandatory finish.
 - **Critical path test:** the tool reschedules the remaining work with its own small CPM engine (`js/cpm.js`), traces the path that drives the finish date, adds 600 days to the first activity on it, and checks that the finish moves by 600 days. It also fails if that path doesn't start at the data date, which is what happens when a mandatory constraint cuts it off. The engine uses a Monday to Friday calendar and ignores holidays, which doesn't affect this test because only the change in the finish date matters.
 
+## Windows app
+
+[Download Schedule Health Check.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Schedule.Health.Check.exe), then drag a `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it. You don't need to install anything, Python included. GitHub builds it from this code and test-runs it on Windows before publishing it.
+
 ## Python version
 
 `python/` has the same checker as a Python package and command-line tool. It's handy for checking a folder of schedules at once, or for stopping a bad update in an automated process with `--strict`:
