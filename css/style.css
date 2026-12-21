@@ -48,8 +48,11 @@ select { font: inherit; font-size: .9rem; border: 1px solid #c9d1cf; border-radi
 .drop strong { color: var(--ink); font-size: 1.05rem; }
 .drop.over { border-color: var(--navy-2); background: #eef4f8; }
 
-.summary { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; }
-@media (max-width: 980px) { .summary { grid-template-columns: 1fr; } }
+.summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "score actions" "facts facts"; gap: 18px 24px; align-items: center; }
+.summary .score { grid-area: score; }
+.summary .sum-actions { grid-area: actions; }
+.summary .facts { grid-area: facts; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 760px) { .summary { grid-template-columns: 1fr; grid-template-areas: "score" "facts" "actions"; } }
 .score { display: flex; gap: 16px; align-items: center; }
 .ring { width: 84px; height: 84px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: conic-gradient(var(--pass) calc(var(--p, 0) * 1%), #e5e9e8 0); position: relative; flex: none; }
 .ring::before { content: ""; position: absolute; inset: 8px; background: #fff; border-radius: 50%; }
@@ -58,10 +61,11 @@ select { font: inherit; font-size: .9rem; border: 1px solid #c9d1cf; border-radi
 .ring small { font-size: .72rem; color: var(--muted); }
 .summary h2 { margin: 0; font-size: 1.1rem; }
 .lead { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 20px; margin: 0; }
-.facts dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.facts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 20px; margin: 0; }
+@media (max-width: 900px) { .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.facts dt { font-size: .8rem; color: var(--muted); }
 .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sum-actions { display: flex; flex-direction: column; gap: 8px; }
+.sum-actions { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
 
 .grid { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 18px; align-items: start; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
