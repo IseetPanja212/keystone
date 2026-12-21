@@ -38,6 +38,11 @@ with sync_playwright() as p:
     page.locator(".check").nth(4).click()  # hard constraints
     assert "Finish on or before" in page.text_content("#detail")
 
+    # optional AI summary: opening it looks for LM Studio and explains what to do when it isn't running
+    page.click("#narrative summary")
+    page.wait_for_selector("#nar-msg.err")
+    assert "Can't find LM Studio" in page.text_content("#nar-msg"), page.text_content("#nar-msg")
+
     with page.expect_download() as d:
         page.click("#xlsx")
     d.value.save_as("/tmp/shc.xlsx")
@@ -66,5 +71,6 @@ wb = openpyxl.load_workbook("/tmp/shc.xlsx")
 assert wb.sheetnames == ["Summary", "Findings", "Project"], wb.sheetnames
 assert wb["Summary"].max_row == 15
 assert wb["Findings"].max_row > 20
+problems = [x for x in problems if "ERR_CONNECTION_REFUSED" not in x and "ERR_FAILED" not in x]  # expected: nothing on localhost
 print("console problems:", problems or "none")
 print("E2E PASSED")

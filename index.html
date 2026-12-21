@@ -76,9 +76,9 @@
       <summary>Write a summary with your local AI model (optional)</summary>
       <p class="fine">If you run LM Studio or Ollama, your own model can turn these results into a short write-up for a schedule review. Only the check results are sent, and only to your computer.</p>
       <div class="nar-row">
-        <select id="preset" aria-label="App"><option value="lmstudio">LM Studio</option><option value="ollama">Ollama</option></select>
+        <select id="preset" aria-label="App"><option value="auto">Find it automatically</option><option value="lmstudio">LM Studio</option><option value="ollama">Ollama</option></select>
         <select id="model" aria-label="Model" disabled><option>Connect first</option></select>
-        <button id="connect" class="btn ghost">Connect</button>
+        <button id="connect" class="btn ghost">Check again</button>
         <button id="write" class="btn" disabled>Write summary</button>
       </div>
       <p id="nar-msg" class="msg"></p>

@@ -1,7 +1,7 @@
 import { loadXer, buildProject, parseTables, decodeXer } from './xer.js';
 import { runChecks } from './dcma.js';
 import { toXLSX } from './xlsx.js';
-import { PRESETS, listModels, chat } from './llm.js';
+import { PRESETS, diagnose, findAny, advice, chat } from './llm.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -128,15 +128,14 @@ function exportExcel() {
 // ---------- optional local model summary ----------
 let modelUrl = PRESETS.lmstudio.url;
 async function connectModel() {
-  modelUrl = PRESETS[$('preset').value].url;
-  setMsg($('nar-msg'), 'Connecting...');
-  try {
-    const models = await listModels(modelUrl);
-    $('model').replaceChildren(...models.map(m => new Option(m, m)));
-    $('model').disabled = !models.length;
-    $('write').disabled = !models.length;
-    setMsg($('nar-msg'), models.length ? 'Connected.' : 'Connected, but no chat model is loaded.', !models.length);
-  } catch (e) { setMsg($('nar-msg'), e.message, true); }
+  setMsg($('nar-msg'), 'Looking for LM Studio and Ollama on this computer...');
+  const pick = $('preset').value;
+  const r = pick === 'auto' ? await findAny() : { ...(await diagnose(PRESETS[pick].url)), key: pick };
+  modelUrl = r.url;
+  const a = advice(r.state, r.key, location.origin);
+  $('model').replaceChildren(...r.models.map(m => new Option(m, m)));
+  $('model').disabled = $('write').disabled = r.state !== 'ok';
+  setMsg($('nar-msg'), `${a.title}. ${r.state === 'ok' ? '' : a.body}`.trim(), r.state !== 'ok');
 }
 async function writeSummary() {
   const { result, project } = state;
@@ -180,6 +179,7 @@ $('project-pick').addEventListener('change', e => analyze(e.target.value));
 $('xlsx').addEventListener('click', exportExcel);
 $('again').addEventListener('click', () => { $('results').hidden = true; $('intro').hidden = false; setMsg($('load-msg'), ''); });
 $('connect').addEventListener('click', connectModel);
+$('narrative').addEventListener('toggle', () => { if ($('narrative').open && $('write').disabled) connectModel(); });
 $('write').addEventListener('click', writeSummary);
 $('nar-copy').addEventListener('click', () => navigator.clipboard.writeText($('nar-out').textContent).catch(() => {}));
 
