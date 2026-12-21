@@ -1,4 +1,4 @@
-"""Schedule Health Check: the DCMA 14-point assessment for Primavera P6 .xer files."""
+"""Keystone: the DCMA 14-point assessment for Primavera P6 .xer files."""
 from .xer import load_xer, list_projects
 from .dcma import run_checks
 

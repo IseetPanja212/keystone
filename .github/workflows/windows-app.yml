@@ -18,14 +18,14 @@ jobs:
         working-directory: python
         run: |
           pip install pyinstaller openpyxl
-          pyinstaller --onefile --console --name "Schedule Health Check" app.py
+          pyinstaller --onefile --console --name "Keystone" app.py
       - name: Try it on Windows with the sample schedule
         working-directory: python
         env:
           NO_PAUSE: "1"
           NO_OPEN: "1"
         run: |
-          & ".\dist\Schedule Health Check.exe" ..\samples\riverside-community-center.xer
+          & ".\dist\Keystone.exe" ..\samples\riverside-community-center.xer
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (-not (Test-Path "..\samples\riverside-community-center health check.xlsx")) { exit 1 }
       - name: Publish the download
@@ -34,8 +34,8 @@ jobs:
           tag_name: windows-app
           name: Windows app
           body: |
-            **Schedule Health Check for Windows.** No install and no Python needed.
-            Download `Schedule Health Check.exe`, then drag a P6 `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it.
+            **Keystone for Windows.** No install and no Python needed.
+            Download `Keystone.exe`, then drag a P6 `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it.
             Windows may warn about an unrecognized app the first time. Click "More info", then "Run anyway". The app is built from this repository's code by GitHub Actions.
-          files: python/dist/Schedule Health Check.exe
+          files: python/dist/Keystone.exe
           make_latest: true

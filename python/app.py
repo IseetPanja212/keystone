@@ -1,4 +1,4 @@
-"""Schedule Health Check for Windows: double-click to pick .xer files, or drag them onto the app.
+"""Keystone for Windows: double-click to pick .xer files, or drag them onto the app.
 Writes an Excel report next to each file and opens it."""
 import os
 import subprocess
@@ -45,7 +45,7 @@ def pause() -> None:
 
 
 def main(argv: list[str]) -> int:
-    print("Schedule Health Check: the DCMA 14-point assessment for Primavera P6 schedules\n")
+    print("Keystone: the DCMA 14-point assessment for Primavera P6 schedules\n")
     files = argv or pick_files()
     if not files:
         print("No file chosen. Drag a .xer file onto this app, or double-click it and pick one.")

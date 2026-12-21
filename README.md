@@ -1,4 +1,4 @@
-# Schedule Health Check
+# Keystone: DCMA 14-point schedule checks for Primavera P6
 
 [![Tests](https://github.com/IseetPanja212/schedule-health-check/actions/workflows/tests.yml/badge.svg)](https://github.com/IseetPanja212/schedule-health-check/actions/workflows/tests.yml)
 
@@ -6,7 +6,7 @@ Drop in a Primavera P6 `.xer` file and get the DCMA 14-point schedule assessment
 
 **Try it:** https://iseetpanja212.github.io/schedule-health-check/ (there's a sample schedule if you don't have an XER handy)
 
-![Schedule Health Check results for the sample schedule](docs/screenshot.png)
+![Keystone results for the sample schedule](docs/screenshot.png)
 
 ## Why I built it
 
@@ -44,7 +44,7 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 
 ## Windows app
 
-[Download Schedule Health Check.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Schedule.Health.Check.exe), then drag a `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it. You don't need to install anything, Python included. GitHub builds it from this code and test-runs it on Windows before publishing it.
+[Download Keystone.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Keystone.exe), then drag a `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it. You don't need to install anything, Python included. GitHub builds it from this code and test-runs it on Windows before publishing it.
 
 ## Python version
 
