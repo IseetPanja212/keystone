@@ -102,3 +102,22 @@ table.cmp td{white-space:normal;overflow:visible;text-overflow:clip}
 .basebox h3{margin:0 0 4px;font-size:13.5px}.basebox p{margin:0 0 10px;font-size:13px;color:var(--sub)}
 .lead.tight{line-height:2}
 .basebox .link{border:0;background:none;padding:0;margin-left:8px;color:var(--sub);font:500 12.5px Public;text-decoration:underline;cursor:pointer}
+/* first-run walkthrough */
+.spot{position:fixed;z-index:40;border-radius:16px;pointer-events:none;box-shadow:0 0 0 2px var(--accL),0 0 0 9999px rgba(12,14,18,.62);transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+.spot.all{left:50%;top:50%;width:0;height:0;box-shadow:0 0 0 9999px rgba(12,14,18,.62)}
+.coach{position:fixed;z-index:41;width:348px;padding:18px 20px 16px;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1)}
+.coach.mid{left:50%;top:50%;transform:translate(-50%,-50%);width:440px;padding:30px 32px 26px}
+.coach h2{margin:0 0 6px;font:700 19px/1.2 Familjen;letter-spacing:-.2px}
+.coach.mid h2{font-size:27px;line-height:1.12;margin-bottom:10px;max-width:13em}
+.coach p{margin:0 0 16px;color:var(--sub)}
+.coach.mid p{font-size:15px;margin-bottom:22px}
+.coach .strip{margin:0 0 14px;max-width:none}
+.coach .strip i.on{background:var(--acc)}
+.coach-row{display:flex;align-items:center;gap:14px}
+.coach .link,.tourlink{border:0;background:none;padding:6px 0;color:var(--sub);font:500 13px Public;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.coach .link.end{margin-left:auto;color:var(--mut)}
+.coach button:focus-visible,.tourlink:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.coach-n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tourlink{margin:auto 0 6px;padding:6px 10px;text-align:left;color:var(--mut)}.tourlink + .foot{margin-top:0}
+@media (prefers-reduced-motion:reduce){.spot,.coach{transition:none}}
+@media (max-width:1180px){.title{flex-direction:column;gap:12px}}

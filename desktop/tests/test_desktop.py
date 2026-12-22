@@ -57,6 +57,27 @@ class Desktop(unittest.TestCase):
         self.assertEqual(api.get_state()["theme"], "sky")
 
 
+class FirstRun(unittest.TestCase):
+    def setUp(self):
+        self.old = core.load_settings()
+        core.save_settings({})
+
+    def tearDown(self):
+        core.save_settings(self.old)
+
+    def test_walkthrough_shows_once(self):
+        self.assertTrue(app.Api().get_state()["first"])
+        app.Api().toured()
+        self.assertFalse(app.Api().get_state()["first"])
+
+    def test_people_already_using_keystone_are_left_alone(self):
+        app.Api().open_sample()
+        self.assertFalse(app.Api().get_state()["first"])
+
+    def test_opening_a_file_from_windows_goes_straight_to_it(self):
+        self.assertFalse(app.Api(str(core.sample_path())).get_state()["first"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

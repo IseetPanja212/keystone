@@ -170,7 +170,15 @@ class Api:
     def get_state(self) -> dict:
         s = core.load_settings()
         start = self._open(self.start) if self.start else None
-        return {"theme": s.get("theme", "system"), "system": core.system_theme(), "recent": [r for r in s.get("recent", []) if Path(r["path"]).exists()], "start": start}
+        return {"theme": s.get("theme", "system"), "system": core.system_theme(), "recent": [r for r in s.get("recent", []) if Path(r["path"]).exists()], "start": start,
+                "first": not s.get("toured") and not s.get("recent") and not self.start}
+
+    def toured(self) -> bool:
+        """The walkthrough shows itself once. Whether it was finished or skipped, the next launch is an ordinary one."""
+        s = core.load_settings()
+        s["toured"] = True
+        core.save_settings(s)
+        return True
 
     def open_dialog(self):
         import webview
@@ -257,6 +265,19 @@ def smoke_test() -> int:
                     result["code"] = 0
                     break
             log(f"smoke: rows={n}")
+            if result["code"] == 0:
+                window.evaluate_js("Tour.end(); Tour.start(); 1")
+                for _ in range(60):
+                    time.sleep(0.4)
+                    at = window.evaluate_js("Tour.open ? Tour.step + 1 : 0")
+                    if at == window.evaluate_js("Tour.steps"):
+                        break
+                    if at:
+                        window.evaluate_js("Tour.next(); 1")
+                log(f"smoke: walkthrough reached step {at}")
+                window.evaluate_js("Tour.end(); 1")
+                if at != window.evaluate_js("Tour.steps"):
+                    result["code"] = 5
             if result["code"] == 0:
                 home = guard.still_home(window)
                 log(f"smoke: refused to open another web page: {home}")

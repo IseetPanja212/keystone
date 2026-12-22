@@ -8,7 +8,8 @@ const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const S = { data: null, filter: 'all', tab: 'checks', sel: null, pref: 'system', system: 'dark' };
 
 const mock = {
-  async get_state() { return { theme: 'system', system: matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark', recent: [], start: null }; },
+  async get_state() { return { theme: 'system', system: matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark', recent: [], start: null, first: new URLSearchParams(location.search).has('first') }; },
+  async toured() { return true; },
   async open_sample() { return (await fetch('demo.json')).json(); },
   async open_dialog() { return this.open_sample(); },
   async open_path() { return this.open_sample(); },
@@ -331,11 +332,12 @@ async function start() {
   const st = await api().get_state();
   S.pref = st.theme || 'system'; S.system = st.system || 'dark';
   applyTheme(); renderRecent(st.recent || []);
+  if (st.first) { Tour.welcome(); api().toured(); }
   if (st.start) load(Promise.resolve(st.start));
   else if (new URLSearchParams(location.search).has('sample')) load(api().open_sample());
 }
 // Start once Python's side is really there, however long that takes, and try again if the first call fails
 (function boot() {
-  if (inApp && !bridge()) { setTimeout(boot, 50); return; }
+  if (typeof Tour === 'undefined' || (inApp && !bridge())) { setTimeout(boot, 50); return; }
   start().then(() => { window.appReady = true; window.appReadyAt = Date.now(); }).catch((e) => { console.error(e); start.done = false; setTimeout(boot, 500); });
 })();
