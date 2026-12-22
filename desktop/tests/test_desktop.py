@@ -202,3 +202,16 @@ class RealFiles(unittest.TestCase):
         for path in (api.save_excel(d["path"])["path"], api.save_fixes()["path"]):
             for ws in load_workbook(path).worksheets:
                 self.assertFalse([c.value for r in ws.iter_rows() for c in r if c.data_type == "f"])
+
+
+class Launch(unittest.TestCase):
+    def test_nothing_public_for_the_window_library_to_walk(self):
+        """pywebview scans public attributes when the window opens. A window object there froze every launch."""
+        api = app.Api()
+        api._window = object()
+        import inspect
+        for name in dir(api):
+            if name.startswith("_"):
+                continue
+            v = getattr(api, name)
+            self.assertTrue(inspect.ismethod(v) or type(v).__module__ == "builtins", f"{name} would be scanned at launch")

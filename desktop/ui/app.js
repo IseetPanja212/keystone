@@ -23,7 +23,10 @@ const mock = {
   async save_fixes() { return { path: 'riverside-community-center fix lists.xlsx' }; },
   async copy(t) { try { await navigator.clipboard.writeText(t); } catch (e) { /* preview */ } return true; },
 };
-const api = () => (window.pywebview && window.pywebview.api) || mock;
+// Inside the app (WebView2) this waits for Python. The stand-in is only for looking at the page in an ordinary browser.
+const inApp = !!(window.chrome && window.chrome.webview);
+const bridge = () => !!(window.pywebview && window.pywebview.api && window.pywebview.api.get_state);
+const api = () => (inApp || bridge() ? window.pywebview.api : mock);
 
 function fmtDate(s) { if (!s) return ''; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; }
 function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
@@ -331,5 +334,8 @@ async function start() {
   if (st.start) load(Promise.resolve(st.start));
   else if (new URLSearchParams(location.search).has('sample')) load(api().open_sample());
 }
-if (window.pywebview) start();
-else { window.addEventListener('pywebviewready', start); setTimeout(() => { if (!window.pywebview) start(); }, 400); }
+// Start once Python's side is really there, however long that takes, and try again if the first call fails
+(function boot() {
+  if (inApp && !bridge()) { setTimeout(boot, 50); return; }
+  start().then(() => { window.appReady = true; }).catch((e) => { console.error(e); start.done = false; setTimeout(boot, 500); });
+})();
