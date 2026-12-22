@@ -7,3 +7,4 @@ build/
 desktop/build/
 desktop/dist/
 node_modules/
+samples/*.xlsx

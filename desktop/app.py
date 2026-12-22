@@ -12,6 +12,7 @@ import traceback
 from pathlib import Path
 
 import core
+import followup
 
 UI = core.HERE / "ui" / "index.html"
 
@@ -31,6 +32,7 @@ class Api:
     def __init__(self, start: str | None = None):
         self.window = None
         self.start = start
+        self.current = None
 
     def _open(self, path: str, project_id: str | None = None) -> dict:
         name = Path(path).name
@@ -39,7 +41,74 @@ class Api:
         except Exception as e:  # noqa: BLE001
             return _fail(e, name)
         d["recent"] = core.remember(d["path"], d["project"], d["stats"]["activities"])
-        return d
+        self.current = d
+        return dict(d, **self._extras(d))
+
+    def _extras(self, d: dict) -> dict:
+        hist = followup.remember(d)
+        prev = followup.previous(d)
+        return {"updates": len(hist), "previous": {"file": prev["file"], "data_date": prev["data_date"]} if prev else None}
+
+    # ---------- after the check: compare, trend, fix lists, review
+    def compare(self, old_path: str | None = None) -> dict:
+        d = self.current
+        if not d:
+            return {"error": "Open a schedule first."}
+        if not old_path:
+            prev = followup.previous(d)
+            if not prev:
+                return {"none": True}
+            old_path = prev["path"]
+        try:
+            old = core.analyze(old_path)
+        except Exception as e:  # noqa: BLE001
+            return _fail(e, Path(old_path).name)
+        if old["project"] != d["project"]:
+            return {"error": f"{old['file']} is a different project ({old['project']}). Pick an earlier update of {d['project']}."}
+        if (old["stats"].get("data_date") or "") > (d["stats"].get("data_date") or ""):
+            old, new = d, old
+        else:
+            new = d
+        followup.remember(old)
+        return followup.compare(new, old)
+
+    def compare_dialog(self):
+        import webview
+        files = self.window.create_file_dialog(webview.OPEN_DIALOG, file_types=("Primavera P6 export (*.xer)", "All files (*.*)"))
+        return self.compare(files[0]) if files else None
+
+    def trend(self) -> dict:
+        if not self.current:
+            return {"error": "Open a schedule first."}
+        return followup.trend(followup.history(self.current["project"]), self.current["checks"])
+
+    def fixes(self) -> dict:
+        d = self.current
+        areas = followup.fix_lists(d)
+        return {"areas": [dict(a, text=followup.fix_text(d["project"], a, d["stats"].get("data_date"))) for a in areas]}
+
+    def save_fixes(self) -> dict:
+        try:
+            return {"path": followup.save_fix_lists(self.current)}
+        except PermissionError:
+            return {"error": "Windows wouldn't let Keystone save the fix lists. Close the file in Excel and try again."}
+
+    def review(self) -> dict:
+        d = self.current
+        prev = followup.previous(d)
+        cmp = None
+        if prev:
+            try:
+                cmp = followup.compare(d, core.analyze(prev["path"]))
+            except Exception:  # noqa: BLE001
+                cmp = None
+        return {"text": followup.review(d, cmp)}
+
+    def copy(self, text: str) -> bool:
+        try:
+            return core.copy_text(text)
+        except OSError:
+            return False
 
     def get_state(self) -> dict:
         s = core.load_settings()
@@ -58,8 +127,13 @@ class Api:
         return self._open(path, project_id)
 
     def open_sample(self) -> dict:
-        d = self._open(str(core.sample_path()))
-        return d
+        prev = core.previous_sample_path()
+        if prev.exists():
+            try:
+                followup.remember(core.analyze(prev))
+            except Exception:  # noqa: BLE001
+                pass
+        return self._open(str(core.sample_path()))
 
     def save_excel(self, path: str, project_id: str | None = None) -> dict:
         try:

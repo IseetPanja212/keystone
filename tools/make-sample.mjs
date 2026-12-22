@@ -14,7 +14,7 @@ const WBS = {
 };
 
 // code, name, wbs, duration (working days), predecessors "CODE[ TYPE[ lag]]" separated by ";", extra
-const A = [
+const BASE = [
   ['M1000', 'Notice to proceed', 'PRE', 0, '', { type: 'TT_Mile' }],
   ['A1010', 'Mobilize site office', 'PRE', 5, 'M1000'],
   ['A1020', 'Submittals: structural steel', 'PRE', 15, 'M1000'],
@@ -92,17 +92,28 @@ const A = [
 ];
 
 // Activities the update shows as late (days of slip on actual dates), and other planted problems.
-const SLIP = { A2030: 4, A3040: 6, A3050: 6, A3060: 6, A3070: 7, A1060: 8, A4010: 8 };
 const NO_RESOURCE = new Set(['A2070', 'A4070', 'A7110', 'A9050', 'A8050']);
-const FUTURE_ACTUAL = 'A2020'; // actual finish typed in after the data date
-
 const START = new Date(Date.UTC(2026, 5, 1, 8)); // 2026-06-01
-const DATA_DATE = new Date(Date.UTC(2026, 11, 14, 8)); // 2026-12-14
-const startI = startIdx(START), ddI = startIdx(DATA_DATE);
+const startI = startIdx(START);
+
+// The December update (the main sample), and November's update before it, which had some
+// problems that were fixed by December and lacked some that are new.
+const UPDATES = [
+  { file: 'riverside-community-center.xer', dataDate: new Date(Date.UTC(2026, 11, 14, 8)),
+    slip: { A2030: 4, A3040: 6, A3050: 6, A3060: 6, A3070: 7, A1060: 8, A4010: 8 }, futureActual: 'A2020', edits: {} },
+  { file: 'riverside-community-center-2026-11.xer', dataDate: new Date(Date.UTC(2026, 10, 16, 8)),
+    slip: { A2030: 4, A3040: 5, A3050: 5, A3060: 5, A3070: 5, A1060: 8 }, futureActual: null,
+    edits: { A6100: { preds: 'A6060' }, A7090: { preds: 'A7050 FS -2' }, A7060: { preds: 'A7050' }, A7070: { x: { cstr: ['CS_MSO', 200] } },
+      A8030: { preds: 'A8010;A6080 FS 15' }, A8060: { dur: 6 }, A9010: { dur: 7 } } },
+];
+
+function build({ file, dataDate: DATA_DATE, slip: SLIP, futureActual: FUTURE_ACTUAL, edits }) {
+const ddI = startIdx(DATA_DATE);
+const A = BASE.map((r) => { const e = edits[r[0]]; if (!e) return r; const o = [r[0], r[1], r[2], e.dur ?? r[3], e.preds ?? r[4]]; if (e.x || r[5]) o.push(e.x || r[5]); return o; });
 
 // ---- build a model in the same shape xer.js produces ----
-function model(dataDate, withProgress) {
-  const tasks = A.map(([code, name, wbs, dur, , x = {}], i) => ({
+function model(dataDate, withProgress, rows = A) {
+  const tasks = rows.map(([code, name, wbs, dur, , x = {}], i) => ({
     id: String(1000 + i), code, name, wbs, type: x.type || 'TT_Task', dur, x,
     complete: false, started: false, remaining: dur, baselineDur: dur,
     constraint: x.cstr ? x.cstr[0] : '', constraintDate: x.cstr ? idxToDate(startI + x.cstr[1], x.cstr[0] === 'CS_MEOB') : null,
@@ -110,7 +121,7 @@ function model(dataDate, withProgress) {
   }));
   const byCode = new Map(tasks.map(t => [t.code, t]));
   const links = [];
-  A.forEach(([code, , , , preds]) => {
+  rows.forEach(([code, , , , preds]) => {
     for (const p of preds.split(';').map(s => s.trim()).filter(Boolean)) {
       const [pc, type = 'FS', lag = '0'] = p.split(/\s+/);
       const l = { id: String(5000 + links.length), pred: byCode.get(pc), succ: byCode.get(code), type, lag: +lag };
@@ -121,7 +132,7 @@ function model(dataDate, withProgress) {
 }
 
 // 1) Baseline: schedule from the project start with no progress.
-const base = model(START);
+const base = model(START, false, BASE); // the baseline is the original plan in every update
 const b = schedule(base);
 const baseline = new Map(base.tasks.map(t => [t.code, { es: b.es.get(t.id), ef: b.ef.get(t.id) }]));
 const baselineFinish = b.finish;
@@ -150,7 +161,7 @@ const table = (name, fields, rows) => {
   out.push(`%T\t${name}`, `%F\t${fields.join('\t')}`);
   for (const r of rows) out.push(`%R\t${fields.map(f => r[f] ?? '').join('\t')}`);
 };
-out.push('ERMHDR\t19.12\t2026-12-14\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tUSD');
+out.push(`ERMHDR\t19.12\t${fmt(DATA_DATE).slice(0, 10)}\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tUSD`);
 table('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'base_clndr_id', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'month_hr_cnt', 'year_hr_cnt'],
   [{ clndr_id: '1', default_flag: 'Y', clndr_name: 'Standard 5 Day Workweek', clndr_type: 'CA_Base', day_hr_cnt: '8', week_hr_cnt: '40', month_hr_cnt: '172', year_hr_cnt: '2000' }]);
 const ff = s.finish;
@@ -197,5 +208,8 @@ table('TASKRSRC', ['taskrsrc_id', 'task_id', 'proj_id', 'rsrc_id', 'target_qty',
 out.push('%E');
 
 mkdirSync(new URL('../samples/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../samples/riverside-community-center.xer', import.meta.url), out.join('\r\n') + '\r\n');
-console.log(`Wrote ${cur.tasks.length} activities, ${cur.links.length} relationships. Forecast finish ${fmt(idxToDate(ff, true))}, must finish by ${fmt(proj.mustFinishBy)}.`);
+writeFileSync(new URL(`../samples/${file}`, import.meta.url), out.join('\r\n') + '\r\n');
+console.log(`${file}: ${cur.tasks.length} activities, ${cur.links.length} relationships. Forecast finish ${fmt(idxToDate(ff, true))}, must finish by ${fmt(proj.mustFinishBy)}.`);
+}
+
+for (const u of UPDATES) build(u);

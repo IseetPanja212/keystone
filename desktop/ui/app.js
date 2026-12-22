@@ -16,6 +16,11 @@ const mock = {
   async save_excel() { return { path: 'riverside-community-center health check.xlsx' }; },
   async set_theme() { return true; },
   async reveal() { return true; },
+  async demo(k) { return (await this.open_sample()).demo[k]; },
+  async compare() { return this.demo('compare'); }, async compare_dialog() { return this.demo('compare'); },
+  async trend() { return this.demo('trend'); }, async fixes() { return this.demo('fixes'); }, async review() { return this.demo('review'); },
+  async save_fixes() { return { path: 'riverside-community-center fix lists.xlsx' }; },
+  async copy(t) { try { await navigator.clipboard.writeText(t); } catch (e) { /* preview */ } return true; },
 };
 const api = () => (window.pywebview && window.pywebview.api) || mock;
 
@@ -88,7 +93,9 @@ function show(d) {
     const gap = daysBetween(s.forecast_finish, s.must_finish_by);
     ans += gap >= 0 ? `, ${gap} days inside the ${fmtDate(s.must_finish_by)} deadline.` : `, ${-gap} days past the ${fmtDate(s.must_finish_by)} deadline.`;
   } else ans += '.';
+  if (d.previous) ans += ` <a class="go" id="go-cmp">See what changed since ${fmtDate(d.previous.data_date)}</a>`;
   $('answer').innerHTML = ans;
+  if (d.previous) $('go-cmp').onclick = () => { S.tab = 'cmp'; setTab(); renderList(false); };
   const pick = $('pick');
   pick.hidden = d.projects.length < 2;
   pick.innerHTML = d.projects.map((p) => `<option value="${esc(p.id)}"${p.name === d.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
@@ -120,6 +127,7 @@ function sevLabel(c) { return { red: 'High', amb: 'Medium', blu: 'Low' }[sev(c)]
 
 function renderList(animate) {
   const d = S.data, list = $('list');
+  if (['cmp', 'trend', 'fix', 'review'].includes(S.tab)) { renderMore(S.tab); return; }
   if (S.tab === 'acts') {
     const rows = d.checks.filter((c) => c.status === 'fail').flatMap((c) => c.rows.map((r) => ({ ...r, check: `${c.n}. ${c.name}` })));
     list.innerHTML = rows.length ? `<table><colgroup><col style="width:18%"><col style="width:34%"><col style="width:22%"><col style="width:26%"></colgroup>
@@ -141,6 +149,77 @@ function renderList(animate) {
     setTimeout(() => r.classList.remove('wait'), animate && !still ? 300 + i * 150 : 0);
   });
   if (S.sel) rows.forEach((r) => r.classList.toggle('sel', +r.dataset.n === S.sel));
+}
+
+// ---------- after the check: compare, trend, fix lists and the written review
+const signed = (n) => (n > 0 ? `+${n}` : String(n));
+const codes = (xs) => xs.length ? xs.map((x) => `<span class="cd" title="${esc(x.name)}${x.detail ? ': ' + esc(x.detail) : ''}">${esc(x.code)}</span>`).join('') : '<span class="none">None</span>';
+async function renderMore(tab) {
+  const list = $('list'), mine = ++renderMore.n;
+  list.innerHTML = '<p class="empty-acts">Working it out...</p>';
+  const r = await (tab === 'cmp' ? api().compare() : tab === 'trend' ? api().trend() : tab === 'fix' ? api().fixes() : api().review());
+  if (mine !== renderMore.n || S.tab !== tab) return;
+  if (r && r.error) { list.innerHTML = `<p class="empty-acts">${esc(r.error)}</p>`; return; }
+  ({ cmp: showCompare, trend: showTrend, fix: showFixes, review: showReview })[tab](r);
+}
+renderMore.n = 0;
+function pickOther() { return `<button class="btn" id="cmp-pick"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Compare with another update</button>`; }
+function wirePick() { const b = $('cmp-pick'); if (b) b.onclick = async () => { const r = await api().compare_dialog(); if (!r) return; if (r.error) toast(r.error); else showCompare(r); }; }
+function showCompare(c) {
+  const list = $('list');
+  if (!c || c.none) {
+    list.innerHTML = `<div class="more-pad"><h2 class="mh">This is the first update of ${esc(S.data.project)} Keystone has seen</h2>
+      <p class="lead">Open last month's .xer to see what got fixed, what's new and how far the finish date moved. After that, Keystone remembers each update you open.</p>${pickOther()}</div>`;
+    wirePick(); return;
+  }
+  const mv = c.moved, fin = mv == null ? 'No forecast' : mv === 0 ? 'Not moved' : `${Math.abs(mv)} day${Math.abs(mv) === 1 ? '' : 's'} ${mv > 0 ? 'later' : 'earlier'}`;
+  const tile = (v, l, cls = '') => `<div class="tile ${cls}"><b>${v}</b><span>${l}</span></div>`;
+  const rows = c.checks.filter((x) => x.fixed.length || x.new.length || x.was !== x.now).map((x) => `<tr><td>${x.n}. ${esc(x.name)}</td><td class="num">${esc(x.was)}</td><td class="num">${esc(x.now)}</td><td>${codes(x.fixed)}</td><td>${codes(x.new)}</td></tr>`).join('');
+  list.innerHTML = `<div class="more-pad">
+    <p class="lead">Compared with <b>${esc(c.old.file)}</b>, data date ${fmtDate(c.old.data_date)}. ${c.done} activit${c.done === 1 ? 'y' : 'ies'} finished in between.</p>
+    <div class="tiles">${tile(fin, `Forecast finish, now ${fmtDate(c.new.finish)}`, mv > 0 ? 'bad' : mv < 0 ? 'good' : '')}${tile(`${c.old.passed} → ${c.new.passed}`, `Checks passing of ${c.scored}`, c.new.passed < c.old.passed ? 'bad' : c.new.passed > c.old.passed ? 'good' : '')}${tile(c.fixed, 'Flagged items fixed', c.fixed ? 'good' : '')}${tile(c.added, 'New flagged items', c.added ? 'bad' : '')}</div>
+    <table class="cmp"><colgroup><col style="width:28%"><col style="width:13%"><col style="width:13%"><col style="width:23%"><col style="width:23%"></colgroup>
+      <thead><tr><th>Check</th><th>Last update</th><th>This update</th><th>Fixed</th><th>New</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No changes in the checks.</td></tr>'}</tbody></table>
+    ${c.slips.length ? `<h3 class="mh3">Finish dates that moved most</h3><ul class="slips">${c.slips.map((x) => `<li><span class="cd">${esc(x.code)}</span>${esc(x.name)}<b>${signed(x.days)} days</b><span class="now">now ${fmtDate(x.now)}</span></li>`).join('')}</ul>` : ''}
+    ${c.activities_added.length || c.activities_removed.length ? `<p class="lead">${c.activities_added.length} activities added, ${c.activities_removed.length} removed.</p>` : ''}
+    <div class="row-end">${pickOther()}</div></div>`;
+  wirePick();
+}
+function showTrend(t) {
+  const list = $('list'), u = t.updates;
+  if (u.length < 2) { list.innerHTML = `<div class="more-pad"><h2 class="mh">The trend starts with your second update</h2><p class="lead">Keystone remembers each update of ${esc(S.data.project)} you open. Open last month's file too, or next month's when it comes, and each check is tracked across them here.</p></div>`; return; }
+  // forecast finish against the deadline, one point per update
+  const dates = u.flatMap((x) => [x.finish, x.must]).filter(Boolean).map((x) => Date.parse(x));
+  const lo = Math.min(...dates) - 6 * 864e5, hi = Math.max(...dates) + 6 * 864e5, W = 640, H = 150;
+  const X = (i) => 40 + i * ((W - 80) / Math.max(1, u.length - 1)), Y = (d) => 16 + (1 - (Date.parse(d) - lo) / (hi - lo)) * (H - 40);
+  const pts = u.map((x, i) => x.finish ? [X(i), Y(x.finish)] : null).filter(Boolean);
+  const must = u[u.length - 1].must;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="fin">${must ? `<line x1="30" x2="${W - 20}" y1="${Y(must)}" y2="${Y(must)}" class="dl"/><text x="${W - 20}" y="${Y(must) - 6}" text-anchor="end" class="lbl">Deadline ${fmtDate(must)}</text>` : ''}
+    <path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ')}" class="ln"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" class="pt"/><text x="${p[0]}" y="${p[1] - 10}" text-anchor="middle" class="val">${fmtDate(u[i].finish).slice(0, -5)}</text>`).join('')}
+    ${u.map((x, i) => `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" class="lbl">${fmtDate(x.data_date).slice(3)}</text>`).join('')}</svg>`;
+  const word = { better: 'Better', worse: 'Worse', same: 'Same' };
+  list.innerHTML = `<div class="more-pad"><p class="lead">${u.length} updates. Checks passing went from ${u[0].passed} to ${u[u.length - 1].passed} of ${u[0].scored}.</p>
+    <h3 class="mh3">Forecast finish by update</h3>${svg}
+    <table class="trend"><thead><tr><th>Check</th>${u.map((x) => `<th class="num">${fmtDate(x.data_date).slice(3)}</th>`).join('')}<th>Since first</th></tr></thead><tbody>
+    ${t.checks.map((c) => `<tr><td>${c.n}. ${esc(c.name)}</td>${c.values.map((v, i) => `<td class="num ${c.status[i] === 'fail' ? 'f' : ''}">${v ?? '–'}</td>`).join('')}<td><span class="dir ${c.direction}">${word[c.direction] || ''}</span></td></tr>`).join('')}
+    </tbody></table><p class="legend" style="margin-top:8px">Numbers are activities or relationships flagged. Red ones failed that month.</p></div>`;
+}
+function showFixes(r) {
+  const list = $('list');
+  if (!r.areas.length) { list.innerHTML = '<p class="empty-acts">No failing checks, so there\'s nothing to send.</p>'; return; }
+  list.innerHTML = `<div class="more-pad"><div class="row-end top"><p class="lead">One list for each part of the project, so each lead gets only their activities. Copy one into an email, or save them all to Excel with a sheet each.</p>
+    <button class="btn pri" id="fix-save"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11l4 6M13 11l-4 6"/></svg>Save all to Excel</button></div>
+    ${r.areas.map((a, i) => `<section class="area"><header><h3>${esc(a.area)}</h3><span>${a.items.length} to fix</span><button class="btn sm" data-i="${i}">Copy list</button></header>
+      <ul>${a.items.map((it) => `<li><span class="cd">${esc(it.code)}</span><span class="nm">${esc(it.name)}</span><span class="ck">${esc(it.check)}</span><span class="dt">${esc(it.detail)}</span></li>`).join('')}</ul></section>`).join('')}</div>`;
+  list.querySelectorAll('.area .btn').forEach((b) => (b.onclick = async () => { await api().copy(r.areas[+b.dataset.i].text); toast(`Copied the list for ${r.areas[+b.dataset.i].area}`); }));
+  $('fix-save').onclick = async () => { const x = await api().save_fixes(); if (x.error) toast(x.error); else toast(`Saved ${x.path.split(/[\\/]/).pop()}`, { label: 'Show in folder', run: () => api().reveal(x.path) }); };
+}
+function showReview(r) {
+  $('list').innerHTML = `<div class="more-pad"><div class="row-end top"><p class="lead">A plain-English summary of this update for the monthly report. Edit it here before you copy it.</p>
+    <button class="btn pri" id="rv-copy">Copy review</button></div><textarea class="review" id="rv" spellcheck="true">${esc(r.text)}</textarea></div>`;
+  const rv = $('rv'), fit = () => { rv.style.height = 'auto'; rv.style.height = rv.scrollHeight + 4 + 'px'; };
+  fit(); rv.addEventListener('input', fit);
+  $('rv-copy').onclick = async () => { await api().copy(rv.value); toast('Copied the review'); };
 }
 
 // ---------- the rail: one check in detail
@@ -193,7 +272,7 @@ document.querySelectorAll('#filters li').forEach((li) => (li.onclick = () => {
   if (S.data) { S.tab = 'checks'; setTab(); renderList(false); }
 }));
 function setTab() { document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.t === S.tab)); }
-document.querySelectorAll('#tabs a').forEach((a) => (a.onclick = () => { S.tab = a.dataset.t; setTab(); renderList(false); }));
+document.querySelectorAll('#tabs a').forEach((a) => { a.onclick = () => { S.tab = a.dataset.t; setTab(); renderList(false); }; a.onkeydown = (e) => { if (e.key === 'Enter') a.click(); }; });
 function renderRecent(list) {
   $('recent').innerHTML = list.length ? list.map((r, i) => `<li data-i="${i}" title="${esc(r.path)}"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg><span>${esc(r.name)}</span><span class="n">${r.activities}</span></li>`).join('')
     : '<li style="cursor:default"><span class="n" style="margin:0">Files you open show up here</span></li>';

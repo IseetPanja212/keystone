@@ -48,6 +48,15 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 
 [Download Keystone.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Keystone.exe) and double-click it. Open or drop a P6 `.xer` export and the checks run in front of you. Click any check to see why it matters, how to fix it, and a small Gantt chart of the exact activities behind it. Save Excel report writes the full report next to your file. It follows your Windows light or dark setting, or pick Dark, Light or Sky in the corner. "Try the sample" shows it working before you have a file.
 
+After the check comes the monthly routine, so Keystone covers that too:
+
+- **Since last update:** Keystone remembers each update of a project you open. It shows what got fixed, what's new, how far the forecast finish moved and which activities' finish dates slipped most. You can also pick any earlier `.xer` to compare against.
+- **Trend:** every check across all the updates you've opened, with the forecast finish plotted against the deadline.
+- **Fix lists:** the flagged activities grouped by WBS area, so each lead gets only their list. Copy one into an email, or save all of them to Excel with a sheet per area.
+- **Review:** a plain-English paragraph for the monthly report, covering the score, the finish against the deadline, what changed since last month and the main problems. Edit it, then copy it.
+
+The sample includes November's update as well as December's, so the comparison and trend work straight away.
+
 You don't need to install anything, Python included. GitHub builds it from this code, then opens the real window on Windows and checks it before publishing.
 
 ## Python version

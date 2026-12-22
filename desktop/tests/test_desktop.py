@@ -59,3 +59,60 @@ class Desktop(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FollowUp(unittest.TestCase):
+    """Comparing updates, the trend, fix lists and the written review."""
+
+    @classmethod
+    def setUpClass(cls):
+        import shutil
+        import followup
+        cls.f = followup
+        d = Path(tempfile.mkdtemp())
+        for p in (core.sample_path(), core.previous_sample_path()):
+            shutil.copy(p, d / p.name)
+        cls.old = core.analyze(d / core.previous_sample_path().name)
+        cls.new = core.analyze(d / core.sample_path().name)
+
+    def test_compare_with_november(self):
+        c = self.f.compare(self.new, self.old)
+        self.assertEqual((c["moved"], c["margin"], c["done"]), (3, 7, 9))
+        self.assertEqual((c["old"]["passed"], c["new"]["passed"]), (6, 5))
+        leads = next(x for x in c["checks"] if x["n"] == 2)
+        self.assertEqual([x["code"] for x in leads["fixed"]], ["A7050 → A7090"])
+        self.assertEqual([x["code"] for x in leads["new"]], ["A7050 → A7060"])
+        cons = next(x for x in c["checks"] if x["n"] == 5)
+        self.assertEqual([x["code"] for x in cons["fixed"]], ["A7070"])
+        self.assertEqual(c["slips"][0]["code"], "A8070")
+
+    def test_history_and_trend(self):
+        self.f.remember(self.new)
+        rows = self.f.remember(self.old)
+        self.assertEqual([r["data_date"] for r in rows], ["2026-11-16", "2026-12-14"], "kept in date order")
+        self.assertEqual(self.f.previous(self.new)["data_date"], "2026-11-16")
+        self.assertIsNone(self.f.previous(self.old))
+        t = self.f.trend(rows, self.new["checks"])
+        lags = next(x for x in t["checks"] if x["n"] == 3)
+        self.assertEqual((lags["values"], lags["direction"]), ([9, 7], "better"))
+        self.assertEqual([u["finish"] for u in t["updates"]], ["2027-04-13", "2027-04-16"])
+
+    def test_fix_lists_by_area(self):
+        areas = self.f.fix_lists(self.new)
+        self.assertEqual(areas[0]["area"], "Mechanical, electrical and plumbing")
+        self.assertTrue(all(i["n"] not in (4, 12, 13, 14) for a in areas for i in a["items"]))
+        text = self.f.fix_text(self.new["project"], areas[0], "2026-12-14")
+        self.assertIn("A6080 Set rooftop units: Start on 2027-01-11", text)
+        out = self.f.save_fix_lists(self.new)
+        from openpyxl import load_workbook
+        wb = load_workbook(out)
+        self.assertEqual(wb.sheetnames[0], "By area")
+        self.assertEqual(len(wb.sheetnames), len(areas) + 1)
+
+    def test_written_review(self):
+        r = self.f.review(self.new, self.f.compare(self.new, self.old))
+        self.assertTrue(r.startswith("The December 2026 update of RCC-2026 Riverside Community Center"))
+        self.assertIn("7 days inside the 23 Apr 2027 deadline", r)
+        self.assertIn("moved 3 days later", r)
+        self.assertNotIn("((", r.replace(" ", ""))
+        self.assertIn("Most of the fixes sit in Mechanical", self.f.review(self.new))

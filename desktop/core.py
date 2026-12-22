@@ -29,6 +29,11 @@ def sample_path() -> Path:
     return HERE / "samples" / "riverside-community-center.xer"
 
 
+def previous_sample_path() -> Path:
+    """November's update of the sample, so the comparison and trend have something to show."""
+    return sample_path().with_name("riverside-community-center-2026-11.xer")
+
+
 def _span(t):
     s = t.actual_start or t.early_start or t.baseline_start
     f = t.actual_finish or t.early_finish or t.baseline_finish or s
@@ -199,3 +204,29 @@ def system_theme() -> str:
             return "light" if winreg.QueryValueEx(k, "AppsUseLightTheme")[0] else "dark"
     except OSError:
         return "dark"
+
+
+def copy_text(text: str) -> bool:
+    """Puts text on the Windows clipboard."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    k32.GlobalAlloc.restype = wintypes.HGLOBAL
+    k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    u32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    data = text.encode("utf-16-le") + b"\0\0"
+    if not u32.OpenClipboard(None):
+        return False
+    try:
+        u32.EmptyClipboard()
+        h = k32.GlobalAlloc(0x0002, len(data))
+        p = k32.GlobalLock(h)
+        ctypes.memmove(p, data, len(data))
+        k32.GlobalUnlock(h)
+        u32.SetClipboardData(13, h)
+        return True
+    finally:
+        u32.CloseClipboard()

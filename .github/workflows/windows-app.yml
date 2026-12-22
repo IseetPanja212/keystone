@@ -20,7 +20,7 @@ jobs:
         run: |
           pip install pyinstaller pywebview openpyxl
           pyinstaller --noconfirm --onefile --windowed --name "Keystone" --icon assets\icon.ico `
-            --paths ..\python --add-data "ui;ui" --add-data "..\samples\riverside-community-center.xer;samples" app.py
+            --paths ..\python --add-data "ui;ui" --add-data "..\samples;samples" app.py
       - name: Check the engine with the sample schedule
         working-directory: desktop
         env:
