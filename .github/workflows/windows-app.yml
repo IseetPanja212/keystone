@@ -2,7 +2,7 @@ name: Windows app
 on:
   push:
     branches: [main]
-    paths: ["python/**", ".github/workflows/windows-app.yml"]
+    paths: ["python/**", "desktop/**", "samples/**", ".github/workflows/windows-app.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,20 +14,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build
-        working-directory: python
+      - name: Build the app
+        working-directory: desktop
         run: |
-          pip install pyinstaller openpyxl
-          pyinstaller --onefile --console --name "Keystone" app.py
-      - name: Try it on Windows with the sample schedule
-        working-directory: python
+          pip install pyinstaller pywebview openpyxl
+          pyinstaller --noconfirm --onefile --windowed --name "Keystone" --icon assets\icon.ico `
+            --paths ..\python --add-data "ui;ui" --add-data "..\samples\riverside-community-center.xer;samples" app.py
+      - name: Check the engine with the sample schedule
+        working-directory: desktop
         env:
-          NO_PAUSE: "1"
-          NO_OPEN: "1"
+          KEYSTONE_LOG: ${{ runner.temp }}\self-test.txt
+          APPDATA: ${{ runner.temp }}\appdata
         run: |
-          & ".\dist\Keystone.exe" ..\samples\riverside-community-center.xer
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path "..\samples\riverside-community-center health check.xlsx")) { exit 1 }
+          $p = Start-Process -FilePath ".\dist\Keystone.exe" -ArgumentList "--self-test" -Wait -PassThru
+          Get-Content $env:KEYSTONE_LOG
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Open the real window and load the sample
+        working-directory: desktop
+        env:
+          KEYSTONE_LOG: ${{ runner.temp }}\smoke-test.txt
+          APPDATA: ${{ runner.temp }}\appdata
+        run: |
+          $p = Start-Process -FilePath ".\dist\Keystone.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if (Test-Path $env:KEYSTONE_LOG) { Get-Content $env:KEYSTONE_LOG }
+          if ($p.ExitCode -ne 0) { Write-Host "Window test exit code $($p.ExitCode)"; exit 1 }
       - name: Publish the download
         uses: softprops/action-gh-release@v2
         with:
@@ -35,7 +45,7 @@ jobs:
           name: Windows app
           body: |
             **Keystone for Windows.** No install and no Python needed.
-            Download `Keystone.exe`, then drag a P6 `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it.
+            Download `Keystone.exe` and double-click it. Open or drop a Primavera P6 `.xer` export to see all 14 DCMA checks, the activities behind each failure, and save an Excel report. Click "Try the sample" to see it work first.
             Windows may warn about an unrecognized app the first time. Click "More info", then "Run anyway". The app is built from this repository's code by GitHub Actions.
-          files: python/dist/Keystone.exe
+          files: desktop/dist/Keystone.exe
           make_latest: true

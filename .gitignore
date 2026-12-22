@@ -1,5 +1,9 @@
 *.egg-info/
+*.pyc
+*.spec
 .DS_Store
 __pycache__/
 build/
+desktop/build/
+desktop/dist/
 node_modules/

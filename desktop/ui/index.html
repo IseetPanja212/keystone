@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keystone</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="m-dark" style="--accD:#e7a83e;--onD:#1a1204;--accL:#e39b2c;--onL:#1a1204">
+<div class="rails"></div>
+<div class="ws">
+  <aside class="glass side">
+    <div class="brand"><span class="mark"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span><b>Keystone</b></div>
+    <div class="grp">Checks</div>
+    <ul class="nav" id="filters">
+      <li data-f="all" class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span>All checks</span><span class="n" id="n-all"></span></li>
+      <li data-f="fail"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></svg><span>Failing</span><span class="n" id="n-fail"></span></li>
+      <li data-f="pass"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span>Passing</span><span class="n" id="n-pass"></span></li>
+    </ul>
+    <div class="grp">Recent files</div>
+    <ul class="nav" id="recent"></ul>
+    <div class="foot">
+      <div class="themes" role="group" aria-label="Look">
+        <button data-t="system" title="Follow Windows">Auto</button><button data-t="dark">Dark</button><button data-t="light">Light</button><button data-t="sky">Sky</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="glass main" id="main">
+    <section class="empty" id="empty">
+      <div class="drop" id="drop" tabindex="0">
+        <svg class="ic big-ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 14l3-3 3 3M12 11v7"/></svg>
+        <h1>Check a Primavera P6 schedule</h1>
+        <p>Drop a .xer export here, or open one. Keystone runs the DCMA 14-point assessment and shows the activities behind every failure.</p>
+        <div class="row"><button class="btn pri" id="open1">Open a .xer file</button><button class="btn" id="sample">Try the sample</button></div>
+        <p class="small">Nothing leaves this computer. Reports are saved next to your file.</p>
+      </div>
+    </section>
+
+    <section class="res" id="res" hidden>
+      <div class="head">
+        <div class="meta"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="meta"></span></div>
+        <div class="title"><h1 id="proj"></h1>
+          <div class="acts"><select id="pick" hidden aria-label="Project in this file"></select>
+          <button class="btn" id="open2"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Open file</button>
+          <button class="btn pri" id="excel"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11l4 6M13 11l-4 6"/></svg>Save Excel report</button></div></div>
+        <p class="answer" id="answer"></p>
+        <div class="strip" id="strip"></div>
+      </div>
+      <nav class="tabs" id="tabs"><a class="on" data-t="checks">Checks</a><a data-t="acts">Flagged activities</a></nav>
+      <div class="list" id="list"></div>
+    </section>
+  </main>
+
+  <aside class="glass rail" id="rail">
+    <h2>What Keystone checks</h2>
+    <p>The 14 points the US Defense Contract Management Agency uses to judge whether a schedule can be trusted: missing logic, leads and lags, hard constraints, float, dates, the critical path and how well work is keeping to plan.</p>
+    <p class="muted">Open a file to see each check, why it matters and exactly which activities to fix.</p>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

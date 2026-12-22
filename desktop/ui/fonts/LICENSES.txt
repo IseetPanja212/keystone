@@ -1,0 +1,4 @@
+Fonts bundled with the Keystone window, all under the SIL Open Font License 1.1 (see OFL-IBM-Plex.txt for the full licence text):
+- Public Sans, by the U.S. Web Design System (USWDS)
+- Familjen Grotesk, by Familjen STHLM AB
+- IBM Plex Mono, by IBM Corp.
