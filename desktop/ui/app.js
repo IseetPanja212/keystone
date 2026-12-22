@@ -332,7 +332,7 @@ async function start() {
   const st = await api().get_state();
   S.pref = st.theme || 'system'; S.system = st.system || 'dark';
   applyTheme(); renderRecent(st.recent || []);
-  if (st.first) { Tour.welcome(); api().toured(); }
+  if (st.first) { Intro.play(() => Tour.welcome()); api().toured(); }
   if (st.start) load(Promise.resolve(st.start));
   else if (new URLSearchParams(location.search).has('sample')) load(api().open_sample());
 }
