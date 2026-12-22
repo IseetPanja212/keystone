@@ -98,3 +98,4 @@ Keystone is an independent project. It isn't made or endorsed by Oracle or the U
 ## Notes for certification
 
 > No sign-in needed. The first launch plays a five-second intro (press "Skip" to pass it), then offers a one-minute tour on a built-in sample: press "Show me" and follow the steps. To skip it, choose "Skip", then press "Try the sample". "Save Excel report" writes to Documents\Keystone. The tour shows once and can be replayed from the sidebar. The app works offline.
+
