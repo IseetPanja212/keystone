@@ -257,6 +257,12 @@ def smoke_test() -> int:
             if not ready or took > LAUNCH_LIMIT:
                 log("smoke: too slow to launch")
                 return
+            welcome = bool(window.evaluate_js("Tour.open"))
+            log(f"smoke: first-run welcome showing: {welcome}")
+            if os.environ.get("FIRST_RUN") and welcome != (os.environ["FIRST_RUN"] == "yes"):
+                log("smoke: the welcome should show on the first launch and never again")
+                return
+            window.evaluate_js("Tour.end(); 1")
             window.evaluate_js("document.getElementById('sample').click()")
             for _ in range(40):
                 time.sleep(0.5)
