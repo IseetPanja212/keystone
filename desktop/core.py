@@ -131,11 +131,28 @@ def analyze(path: str | Path, project_id: str | None = None) -> dict:
     }
 
 
+def reports_dir() -> Path:
+    d = Path(os.environ.get("KEYSTONE_OUT") or Path.home() / "Documents" / "Keystone")
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _report_folder(path: Path) -> Path:
+    """Next to the schedule, unless it's the bundled sample or that folder can't be written to."""
+    try:
+        path.resolve().relative_to(HERE.resolve())
+        if getattr(sys, "frozen", False):
+            return reports_dir()
+    except ValueError:
+        pass
+    return path.parent if os.access(path.parent, os.W_OK) else reports_dir()
+
+
 def save_excel(path: str | Path, project_id: str | None = None) -> str:
     path = Path(path)
     project = load_xer(path.read_bytes(), project_id)
     result = run_checks(project)
-    out = path.with_name(f"{path.stem} health check.xlsx")
+    out = _report_folder(path) / f"{path.stem} health check.xlsx"
     try:
         write_excel(out, project, result, path.name)
     except PermissionError:  # the old report is open in Excel
