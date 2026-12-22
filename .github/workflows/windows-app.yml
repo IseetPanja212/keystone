@@ -5,7 +5,7 @@ on:
     paths: ["python/**", "desktop/**", "samples/**", ".github/workflows/windows-app.yml"]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read # only the last job may publish, and it runs none of the build tools
 jobs:
   build:
     runs-on: windows-latest
@@ -18,12 +18,11 @@ jobs:
       - name: Desktop tests on Windows
         working-directory: desktop
         run: |
-          pip install openpyxl
+          pip install --require-hashes -r requirements-build.txt
           python -m unittest discover -s tests -v
       - name: Build the app
         working-directory: desktop
         run: |
-          pip install pyinstaller pywebview openpyxl
           pyinstaller --noconfirm --onefile --windowed --name "Keystone" --icon assets\icon.ico `
             --paths ..\python --add-data "ui;ui" --add-data "..\samples;samples" app.py
       - name: Check the engine with the sample schedule
@@ -71,14 +70,42 @@ jobs:
           }
           if ($bad) { Write-Host "The window was slow, stuck or wrong. See the log above."; exit 1 }
           exit 0
-      - name: Publish the download
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
         with:
-          tag_name: windows-app
-          name: Windows app
-          body: |
+          name: Keystone
+          path: desktop/dist/Keystone.exe
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Keystone
+      - name: Sign a record of which code this file was built from
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: Keystone.exe
+      - name: Publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: |
             **Keystone for Windows.** No install and no Python needed.
             Download `Keystone.exe` and double-click it. Open or drop a Primavera P6 `.xer` export to see all 14 DCMA checks, the activities behind each failure, and save an Excel report. Click "Try the sample" to see it work first.
-            Windows may warn about an unrecognized app the first time. Click "More info", then "Run anyway". The app is built from this repository's code by GitHub Actions.
-          files: desktop/dist/Keystone.exe
-          make_latest: true
+
+            **Why Windows says "unknown publisher":** the app isn't signed with a paid certificate yet. To check that your copy is the real one, compare it with the `.sha256` file here, or run `gh attestation verify Keystone.exe --repo ${{ github.repository }}`, which proves it was built from this repository's code by GitHub Actions. If it matches, right-click the file, choose Properties, tick Unblock and press OK, and Windows won't ask again.
+        run: |
+          sha256sum Keystone.exe | tee Keystone.exe.sha256
+          printf '%s\n' "$NOTES" > notes.md
+          gh release view windows-app > /dev/null 2>&1 || gh release create windows-app --title "Windows app" --notes "" --target "$GITHUB_SHA"
+          gh release upload windows-app Keystone.exe Keystone.exe.sha256 --clobber
+          gh release edit windows-app --title "Windows app" --notes-file notes.md --latest

@@ -213,7 +213,7 @@ def kept_dir() -> Path:
 
 def keep_file(name: str, data: bytes) -> Path:
     """Stores a dropped file or baseline, so it can be opened again. Same name with different contents gets its own folder."""
-    d = kept_dir() / hashlib.sha1(data).hexdigest()[:10]
+    d = kept_dir() / hashlib.sha1(data, usedforsecurity=False).hexdigest()[:10]
     d.mkdir(parents=True, exist_ok=True)
     p = d / (re.sub(r'[<>:"/\\|?*]+', " ", Path(name).name).strip() or "schedule.xer")
     p.write_bytes(data)

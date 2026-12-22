@@ -13,6 +13,7 @@ import traceback
 from pathlib import Path
 
 import core
+import guard
 import followup
 
 UI = core.HERE / "ui" / "index.html"
@@ -205,7 +206,7 @@ class Api:
 
     def reveal(self, path: str) -> bool:
         if sys.platform == "win32":
-            subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+            subprocess.Popen([guard.explorer(), "/select,", os.path.normpath(path)])
         return True
 
 
@@ -253,6 +254,10 @@ def smoke_test() -> int:
                     result["code"] = 0
                     break
             log(f"smoke: rows={n}")
+            if result["code"] == 0:
+                home = guard.still_home(window)
+                log(f"smoke: refused to open another web page: {home}")
+                result["code"] = 0 if home else 4
         except Exception as e:  # noqa: BLE001
             log(f"smoke: {e}")
         finally:
@@ -260,7 +265,7 @@ def smoke_test() -> int:
             log(f"smoke: done, exit {result['code']}")
             os._exit(result["code"])
 
-    api._window = webview.create_window("Keystone", url=str(UI), js_api=api, width=1320, height=860)
+    api._window = guard.lock(webview.create_window("Keystone", url=str(UI), js_api=api, width=1320, height=860))
     log("smoke: window created")
     for name in ("shown", "before_load", "loaded"):
         def noted(name=name):
@@ -288,7 +293,7 @@ def main() -> int:
     import webview
     api = Api(args[0] if args else None)
     bg = "#d6d9dd" if core.system_theme() == "dark" else "#1d1f22"
-    api._window = webview.create_window("Keystone", url=str(UI), js_api=api, width=1320, height=860, min_size=(1000, 660), background_color=bg)
+    api._window = guard.lock(webview.create_window("Keystone", url=str(UI), js_api=api, width=1320, height=860, min_size=(1000, 660), background_color=bg))
     start_window()
     return 0
 
