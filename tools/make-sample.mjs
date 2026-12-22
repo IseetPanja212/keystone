@@ -105,6 +105,8 @@ const UPDATES = [
     slip: { A2030: 4, A3040: 5, A3050: 5, A3060: 5, A3070: 5, A1060: 8 }, futureActual: null,
     edits: { A6100: { preds: 'A6060' }, A7090: { preds: 'A7050 FS -2' }, A7060: { preds: 'A7050' }, A7070: { x: { cstr: ['CS_MSO', 200] } },
       A8030: { preds: 'A8010;A6080 FS 15' }, A8060: { dur: 6 }, A9010: { dur: 7 } } },
+  // the approved baseline, restored as its own project and exported before any work started
+  { file: 'riverside-community-center-baseline.xer', dataDate: START, slip: {}, futureActual: null, edits: {} },
 ];
 
 function build({ file, dataDate: DATA_DATE, slip: SLIP, futureActual: FUTURE_ACTUAL, edits }) {

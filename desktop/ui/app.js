@@ -16,6 +16,7 @@ const mock = {
   async save_excel() { return { path: 'riverside-community-center health check.xlsx' }; },
   async set_theme() { return true; },
   async reveal() { return true; },
+  async open_dropped() { return this.open_sample(); }, async baseline_dialog() { const d = await this.open_sample(); return { ...d, baseline: { file: 'riverside baseline.xer', matched: 74, added: 0, dropped: [], finish: '2027-04-09' } }; }, async clear_baseline() { return this.open_sample(); },
   async demo(k) { return (await this.open_sample()).demo[k]; },
   async compare() { return this.demo('compare'); }, async compare_dialog() { return this.demo('compare'); },
   async trend() { return this.demo('trend'); }, async fixes() { return this.demo('fixes'); }, async review() { return this.demo('review'); },
@@ -77,7 +78,10 @@ for (const el of [document.body]) {
     const f = [...e.dataTransfer.files][0];
     if (!f) return;
     if (!/\.xer$/i.test(f.name)) { toast('Keystone reads Primavera P6 .xer exports. Export the project from P6 as XER and drop that file.'); return; }
-    load(api().open_path(f.pywebviewFullPath || f.name), f.name);
+    const rd = new FileReader(); // the page gets the contents, not where the file lives
+    rd.onload = () => load(api().open_dropped(f.name, rd.result.slice(rd.result.indexOf(',') + 1)), f.name);
+    rd.onerror = () => toast(`Couldn't read ${f.name}.`);
+    rd.readAsDataURL(f);
   });
 }
 
@@ -127,6 +131,7 @@ function sevLabel(c) { return { red: 'High', amb: 'Medium', blu: 'Low' }[sev(c)]
 
 function renderList(animate) {
   const d = S.data, list = $('list');
+  if (S.tab === 'path') { renderMore.n++; showPath(); return; }
   if (['cmp', 'trend', 'fix', 'review'].includes(S.tab)) { renderMore(S.tab); return; }
   if (S.tab === 'acts') {
     const rows = d.checks.filter((c) => c.status === 'fail').flatMap((c) => c.rows.map((r) => ({ ...r, check: `${c.n}. ${c.name}` })));
@@ -163,6 +168,41 @@ async function renderMore(tab) {
   ({ cmp: showCompare, trend: showTrend, fix: showFixes, review: showReview })[tab](r);
 }
 renderMore.n = 0;
+// ---------- baseline: the real one, since an .xer never carries it
+function baseBox(d) {
+  const b = d.baseline;
+  if (!b) return `<div class="basebox"><h3>Measured against planned dates</h3><p>P6 exports don't include baselines. This check uses the planned dates in the update, which can move, so late work can look on time. Add your baseline for the real answer: in P6, restore it as a project and export that to .xer.</p><button class="btn sm" data-b="add">Add the baseline file</button></div>`;
+  const bits = [`${b.matched} activities matched`]; if (b.added) bits.push(`${b.added} added since`); if (b.dropped.length) bits.push(`${b.dropped.length} removed since (${b.dropped.slice(0, 4).join(', ')}${b.dropped.length > 4 ? '...' : ''})`);
+  return `<div class="basebox on"><h3>Measured against ${esc(b.file)}</h3><p>${esc(bits.join(', '))}.${b.finish ? ` Baseline finish ${fmtDate(b.finish)}.` : ''}</p><button class="btn sm" data-b="add">Change</button> <button class="link" data-b="clear">Use planned dates</button></div>`;
+}
+function wireBase(root) {
+  root.querySelectorAll('[data-b]').forEach((el) => (el.onclick = async () => {
+    const n = S.sel, tab = S.tab, r = await (el.dataset.b === 'add' ? api().baseline_dialog() : api().clear_baseline());
+    if (!r) return; if (r.error) { toast(r.error); return; }
+    show(r); S.tab = tab; setTab(); renderList(false); if (n) select(n);
+    toast(r.baseline ? 'Checks 8, 11 and 14 now use your baseline' : 'Back to the planned dates in the file');
+  }));
+}
+
+// "SS +5 days" in words
+function linkText(l) {
+  const [type, lag] = [l.slice(0, 2), l.slice(3)], n = lag ? `${lag.replace(/^[+-]/, '')} ${lag.startsWith('-') ? 'before' : 'after'}` : 'when';
+  return { FS: `The next one starts ${n} this finishes`, SS: `The next one starts ${n} this starts`, FF: `The next one finishes ${n} this finishes`, SF: `The next one finishes ${n} this starts` }[type] || l;
+}
+
+// ---------- the chain of work that sets the finish date
+function showPath() {
+  const p = S.data.driving || [], list = $('list');
+  if (!p.length) { list.innerHTML = '<p class="empty-acts">Everything is finished, so nothing drives the finish date.</p>'; return; }
+  const ms = (x) => Date.parse(x), lo = Math.min(...p.map((t) => ms(t.start))), hi = Math.max(...p.map((t) => ms(t.finish))), W = Math.max(1, hi - lo);
+  const work = p.filter((t) => !t.milestone), held = p.filter((t) => t.constraint);
+  list.innerHTML = `<div class="more-pad"><p class="lead">${work.length} activities in a row set the finish date. A day lost on any of them is a day lost on the project, so chase these first.${held.length ? ` ${held.length === 1 ? `${esc(held[0].code)} also has` : `${held.length} of them also have`} a constraint, which can hide a delay.` : ''}</p>
+    <ol class="path">${p.map((t) => `<li class="${t.milestone ? 'ms' : ''}"><span class="cd">${esc(t.code)}</span><div class="nm"><b>${esc(t.name)}</b><span>${esc(t.wbs)}</span></div>
+      <div class="tr2"><i style="left:${((ms(t.start) - lo) / W) * 100}%;width:${Math.max(1.5, ((ms(t.finish) - ms(t.start)) / W) * 100)}%"></i></div>
+      <span class="dt">${fmtDate(t.start).slice(0, -5)} to ${fmtDate(t.finish).slice(0, -5)}</span><span class="dy">${t.milestone ? 'Milestone' : `${+t.days.toFixed(1)} day${t.days === 1 ? '' : 's'} left`}</span>${t.link && t.link !== 'FS' ? `<span class="lk">${esc(linkText(t.link))}</span>` : ''}</li>`).join('')}</ol>
+    <p class="legend">Dates are P6's own. The chain is traced from the logic on a Monday to Friday calendar, so check it against P6's longest path if you use other calendars.</p></div>`;
+}
+
 function pickOther() { return `<button class="btn" id="cmp-pick"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Compare with another update</button>`; }
 function wirePick() { const b = $('cmp-pick'); if (b) b.onclick = async () => { const r = await api().compare_dialog(); if (!r) return; if (r.error) toast(r.error); else showCompare(r); }; }
 function showCompare(c) {
@@ -180,6 +220,7 @@ function showCompare(c) {
     <div class="tiles">${tile(fin, `Forecast finish, now ${fmtDate(c.new.finish)}`, mv > 0 ? 'bad' : mv < 0 ? 'good' : '')}${tile(`${c.old.passed} → ${c.new.passed}`, `Checks passing of ${c.scored}`, c.new.passed < c.old.passed ? 'bad' : c.new.passed > c.old.passed ? 'good' : '')}${tile(c.fixed, 'Flagged items fixed', c.fixed ? 'good' : '')}${tile(c.added, 'New flagged items', c.added ? 'bad' : '')}</div>
     <table class="cmp"><colgroup><col style="width:28%"><col style="width:13%"><col style="width:13%"><col style="width:23%"><col style="width:23%"></colgroup>
       <thead><tr><th>Check</th><th>Last update</th><th>This update</th><th>Fixed</th><th>New</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No changes in the checks.</td></tr>'}</tbody></table>
+    ${c.path_joined && (c.path_joined.length || c.path_left.length) ? `<h3 class="mh3">The path driving the finish changed</h3><p class="lead tight">${c.path_joined.length ? `Now on it: ${codes(c.path_joined)}` : ''}${c.path_left.length ? `<br>No longer on it: ${codes(c.path_left)}` : ''}</p>` : ''}
     ${c.slips.length ? `<h3 class="mh3">Finish dates that moved most</h3><ul class="slips">${c.slips.map((x) => `<li><span class="cd">${esc(x.code)}</span>${esc(x.name)}<b>${signed(x.days)} days</b><span class="now">now ${fmtDate(x.now)}</span></li>`).join('')}</ul>` : ''}
     ${c.activities_added.length || c.activities_removed.length ? `<p class="lead">${c.activities_added.length} activities added, ${c.activities_removed.length} removed.</p>` : ''}
     <div class="row-end">${pickOther()}</div></div>`;
@@ -234,9 +275,11 @@ function select(n) {
     <div class="big">${num !== null ? `<span id="bn">${esc(num)}</span>${esc(rest)}` : esc(c.display)}<small>${esc(c.limit)}</small></div>
     <p class="what">${esc(c.what)}</p>
     ${c.note ? `<p class="muted">${esc(c.note)}</p>` : ''}
+    ${(S.data.uses_baseline || []).includes(c.n) ? baseBox(S.data) : ''}
     ${c.status === 'fail' ? `<div><h3>Why it matters</h3><p>${esc(c.why)}</p></div><div><h3>How to fix it</h3><div class="fix">${esc(c.fix)}</div></div>` : ''}
     ${c.gantt ? `<div><h3>Where it is</h3>${gantt(c.gantt)}${c.key ? `<p class="legend" style="margin-top:8px">${esc(c.key)}</p>` : ''}</div>` : ''}
     ${rows ? `<div><h3>${c.status === 'fail' ? 'Activities to look at' : 'Activities'} (${c.rows.length})</h3><ul class="rows">${rows}</ul>${c.rows.length > 8 ? `<p class="more">and ${c.rows.length - 8} more in the Excel report</p>` : ''}</div>` : ''}`;
+  wireBase($('rail'));
   if (num !== null && !still) {
     const el = $('bn'), v = parseFloat(num), dec = (num.split('.')[1] || '').length, t0 = performance.now();
     const go = (t) => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.textContent = (v * e).toFixed(dec); if (k < 1) requestAnimationFrame(go); };

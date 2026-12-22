@@ -34,7 +34,7 @@
         <h1>Check a Primavera P6 schedule</h1>
         <p>Drop a .xer export here, or open one. Keystone runs the DCMA 14-point assessment and shows the activities behind every failure.</p>
         <div class="row"><button class="btn pri" id="open1">Open a .xer file</button><button class="btn" id="sample">Try the sample</button></div>
-        <p class="small">Nothing leaves this computer. Reports are saved next to your file.</p>
+        <p class="small">Nothing leaves this computer. Reports are saved next to your file, or in Documents\Keystone if you drop one in.</p>
       </div>
     </section>
 
@@ -47,8 +47,9 @@
           <button class="btn pri" id="excel"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11l4 6M13 11l-4 6"/></svg>Save Excel report</button></div></div>
         <p class="answer" id="answer"></p>
         <div class="strip" id="strip"></div>
+
       </div>
-      <nav class="tabs" id="tabs"><a class="on" data-t="checks" tabindex="0">Checks</a><a data-t="acts" tabindex="0">Flagged activities</a><a data-t="cmp" tabindex="0">Since last update</a><a data-t="trend" tabindex="0">Trend</a><a data-t="fix" tabindex="0">Fix lists</a><a data-t="review" tabindex="0">Review</a></nav>
+      <nav class="tabs" id="tabs"><a class="on" data-t="checks" tabindex="0">Checks</a><a data-t="acts" tabindex="0">Flagged activities</a><a data-t="path" tabindex="0">Driving path</a><a data-t="cmp" tabindex="0">Since last update</a><a data-t="trend" tabindex="0">Trend</a><a data-t="fix" tabindex="0">Fix lists</a><a data-t="review" tabindex="0">Review</a></nav>
       <div class="list" id="list"></div>
     </section>
   </main>

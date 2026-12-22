@@ -55,7 +55,7 @@ def parse_tables(text: str) -> tuple[dict, dict[str, list[dict]]]:
     tables: dict[str, list[dict]] = {}
     header: dict | None = None
     current = fields = None
-    for raw in text.splitlines():
+    for raw in re.split(r"\r?\n", text):  # not splitlines(), which also breaks on characters that can sit inside notes
         if not raw:
             continue
         parts = raw.split("\t")
@@ -198,6 +198,28 @@ def load_xer(path_or_bytes: str | Path | bytes, proj_id: str | None = None) -> P
     data = path_or_bytes if isinstance(path_or_bytes, bytes) else Path(path_or_bytes).read_bytes()
     _, tables = parse_tables(decode(data))
     return build_project(tables, proj_id)
+
+
+def apply_baseline(project: Project, base: Project) -> dict:
+    """Swaps the planned dates in an update for those of a real baseline, matched on activity ID.
+
+    An .xer export never carries baselines, only the update's own planned dates, and those move."""
+    by_code = {t.code: t for t in base.tasks}
+    matched = 0
+    for t in project.tasks:
+        b = by_code.get(t.code)
+        if b:
+            matched += 1
+            t.baseline_start = b.actual_start or b.early_start or b.baseline_start
+            t.baseline_finish = b.actual_finish or b.early_finish or b.baseline_finish
+            t.baseline_dur = b.baseline_dur or t.baseline_dur
+        else:
+            t.baseline_start = t.baseline_finish = None
+    now = {t.code for t in project.tasks}
+    skip = ("TT_WBS", "TT_LOE")
+    finish = base.forecast_finish or max((d for t in base.tasks if (d := t.early_finish or t.baseline_finish)), default=None)
+    return {"matched": matched, "added": sum(t.code not in by_code and t.type not in skip for t in project.tasks),
+            "dropped": sorted(c for c, t in by_code.items() if c not in now and t.type not in skip), "finish": fmt_date(finish)}
 
 
 def list_projects(path_or_bytes: str | Path | bytes) -> list[tuple[str, str]]:

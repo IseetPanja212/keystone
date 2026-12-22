@@ -4,8 +4,10 @@ Kept free of any window code so it can be tested on its own.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -14,7 +16,8 @@ HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 sys.path.append(str(HERE.parent / "python"))  # the schedule_health package in this repo
 
 from schedule_health import load_xer, run_checks  # noqa: E402
-from schedule_health.xer import list_projects  # noqa: E402
+from schedule_health.cpm import schedule  # noqa: E402
+from schedule_health.xer import apply_baseline, fmt_date, list_projects  # noqa: E402
 from schedule_health.report import write_excel  # noqa: E402
 
 ARROW = "→"
@@ -115,11 +118,37 @@ KEY = {1: "Red ring: the end with nothing tied to it", 2: "Arrow: the overlap wh
        9: "Line: the data date"}
 
 
-def analyze(path: str | Path, project_id: str | None = None) -> dict:
+USES_BASELINE = (8, 11, 14)
+
+
+def load(path: str | Path, project_id: str | None = None, baseline: str | None = None):
+    """The project in a file, measured against a baseline file when there is one."""
+    project = load_xer(Path(path).read_bytes(), project_id)
+    info = None
+    if baseline and Path(baseline).exists():
+        info = dict(apply_baseline(project, load_xer(Path(baseline).read_bytes())), file=Path(baseline).name)
+    return project, info
+
+
+def driving_path(project) -> list[dict]:
+    """The chain of activities that sets the finish date, with P6's own dates on each."""
+    path = schedule(project).driving_path
+    out = []
+    for i, t in enumerate(path):
+        nxt = path[i + 1] if i + 1 < len(path) else None
+        link = next((l for l in t.succs if l.succ is nxt), None) if nxt else None
+        s, f = _span(t)
+        out.append({"code": t.code, "name": t.name, "wbs": t.wbs, "start": fmt_date(s), "finish": fmt_date(f), "days": t.remaining,
+                    "float": t.total_float, "started": t.started, "milestone": t.type in ("TT_Mile", "TT_FinMile"),
+                    "constraint": bool(t.constraint and t.constraint != "CS_ALAP"),
+                    "link": (link.type + (f" {link.lag:+g} days" if link.lag else "")) if link else ""})
+    return out
+
+
+def analyze(path: str | Path, project_id: str | None = None, baseline: str | None = None) -> dict:
     path = Path(path)
-    data = path.read_bytes()
-    projects = list_projects(data)
-    project = load_xer(data, project_id)
+    projects = list_projects(path.read_bytes())
+    project, base = load(path, project_id, baseline)
     result = run_checks(project)
     tasks = {t.code: t for t in project.tasks}
     checks = []
@@ -132,6 +161,8 @@ def analyze(path: str | Path, project_id: str | None = None) -> dict:
     s = result.stats
     return {
         "file": path.name, "path": str(path), "project": project.name, "projects": [{"id": i, "name": n} for i, n in projects],
+        "project_id": project.id, "codes": sorted(t.code for t in project.tasks), "driving": driving_path(project),
+        "baseline": base, "uses_baseline": USES_BASELINE,
         "stats": s, "passed": result.passed, "scored": result.scored, "checks": checks,
     }
 
@@ -150,18 +181,20 @@ def _report_folder(path: Path) -> Path:
             return reports_dir()
     except ValueError:
         pass
+    if kept_dir() in path.resolve().parents:  # a dropped file: we only have a copy, not the folder it came from
+        return reports_dir()
     return path.parent if os.access(path.parent, os.W_OK) else reports_dir()
 
 
-def save_excel(path: str | Path, project_id: str | None = None) -> str:
+def save_excel(path: str | Path, project_id: str | None = None, baseline: str | None = None) -> str:
     path = Path(path)
-    project = load_xer(path.read_bytes(), project_id)
+    project, _ = load(path, project_id, baseline)
     result = run_checks(project)
     out = _report_folder(path) / f"{path.stem} health check.xlsx"
     try:
         write_excel(out, project, result, path.name)
     except PermissionError:  # the old report is open in Excel
-        out = path.with_name(f"{path.stem} health check (new).xlsx")
+        out = out.with_name(f"{path.stem} health check (new).xlsx")
         write_excel(out, project, result, path.name)
     return str(out)
 
@@ -172,6 +205,19 @@ def settings_dir() -> Path:
     d = base / "Keystone"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def kept_dir() -> Path:
+    return (settings_dir() / "files").resolve()
+
+
+def keep_file(name: str, data: bytes) -> Path:
+    """Stores a dropped file or baseline, so it can be opened again. Same name with different contents gets its own folder."""
+    d = kept_dir() / hashlib.sha1(data).hexdigest()[:10]
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / (re.sub(r'[<>:"/\\|?*]+', " ", Path(name).name).strip() or "schedule.xer")
+    p.write_bytes(data)
+    return p
 
 
 def load_settings() -> dict:
@@ -187,7 +233,7 @@ def save_settings(s: dict) -> None:
 
 def remember(path: str, project: str, activities: int) -> list:
     s = load_settings()
-    recent = [r for r in s.get("recent", []) if r.get("path") != path]
+    recent = [r for r in s.get("recent", []) if r.get("path") != path and Path(r.get("path", "")).exists()]
     recent.insert(0, {"path": path, "name": project, "activities": activities})
     s["recent"] = recent[:6]
     save_settings(s)

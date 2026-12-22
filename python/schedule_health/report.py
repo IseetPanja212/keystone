@@ -50,6 +50,8 @@ def write_excel(path: str | Path, project: Project, result: Result, file_name: s
             ws.append(r)
         for row in ws.iter_rows(min_row=2):
             for c in row:
+                if c.data_type == "f":  # an activity name that starts with "=" is text, not a formula
+                    c.data_type = "s"
                 c.alignment = wrap
         for i, w in enumerate(widths):
             ws.column_dimensions[chr(65 + i)].width = w

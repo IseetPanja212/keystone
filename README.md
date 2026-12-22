@@ -50,7 +50,9 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 
 After the check comes the monthly routine, so Keystone covers that too:
 
-- **Since last update:** Keystone remembers each update of a project you open. It shows what got fixed, what's new, how far the forecast finish moved and which activities' finish dates slipped most. You can also pick any earlier `.xer` to compare against.
+- **Driving path:** the chain of activities that sets the finish date, in order, so you know what to chase first.
+- **Your real baseline.** A P6 `.xer` never contains baselines ([Oracle's file format notes](https://docs.oracle.com/cd/F25600_01/English/admin/p6_pro_importing_exporting/import_export_file_formats.htm)), so checkers fall back on the update's planned dates, which can move and make late work look on time. Add your baseline as its own `.xer` once, and Keystone uses it for high duration, missed tasks and BEI in every update after that. Without one, it tells you it's using planned dates.
+- **Since last update:** Keystone remembers each update of a project you open. It shows what got fixed, what's new, how far the forecast finish moved and which activities' finish dates slipped most. You can also pick any earlier `.xer` to compare against. Updates are matched by activity ID, because P6 gives each monthly copy a new project ID.
 - **Trend:** every check across all the updates you've opened, with the forecast finish plotted against the deadline.
 - **Fix lists:** the flagged activities grouped by WBS area, so each lead gets only their list. Copy one into an email, or save all of them to Excel with a sheet per area.
 - **Review:** a plain-English paragraph for the monthly report, covering the score, the finish against the deadline, what changed since last month and the main problems. Edit it, then copy it.

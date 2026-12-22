@@ -122,3 +122,83 @@ class Clipboard(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows clipboard")
     def test_copy_text(self):
         self.assertTrue(core.copy_text("Copied by the Windows build check"))
+
+
+class RealFiles(unittest.TestCase):
+    """How monthly updates and baselines arrive in practice."""
+
+    def setUp(self):
+        import shutil
+        shutil.rmtree(core.settings_dir(), ignore_errors=True)
+        self.now = core.sample_path().read_bytes()
+        self.before = core.previous_sample_path().read_bytes()
+
+    @staticmethod
+    def b64(b):
+        import base64
+        return base64.b64encode(b).decode()
+
+    def test_monthly_copies_have_a_new_project_id(self):
+        """P6 won't allow two projects with one ID, so November's copy is called something else."""
+        api = app.Api()
+        api.open_dropped("nov.xer", self.b64(self.before.replace(b"RCC-2026", b"RCC-UP05")))
+        d = api.open_dropped("dec.xer", self.b64(self.now))
+        self.assertEqual(d["previous"]["data_date"], "2026-11-16")
+        self.assertEqual(api.compare()["moved"], 3)
+        self.assertEqual(len(api.trend()["updates"]), 2)
+
+    def test_a_different_project_is_refused(self):
+        api = app.Api()
+        d = api.open_dropped("dec.xer", self.b64(self.now))
+        other = Path(tempfile.mkdtemp()) / "other.xer"
+        import re
+        other.write_bytes(re.sub(rb"\tA(\d{4})\t", rb"\tZ\1\t", self.now))
+        self.assertIn("different project", api.compare(str(other))["error"])
+        self.assertIn("baseline", api._set_baseline("other.xer", other.read_bytes())["error"])
+        self.assertNotIn("codes", d)
+
+    def test_same_file_name_every_month(self):
+        api = app.Api()
+        a = api.open_dropped("project.xer", self.b64(self.before))
+        b = api.open_dropped("project.xer", self.b64(self.now))
+        self.assertNotEqual(a["path"], b["path"])
+        self.assertEqual(api.compare()["moved"], 3)
+
+    def test_a_real_baseline_changes_the_answer(self):
+        """The update's planned dates were pushed out a year, so nothing looks late until the baseline is added."""
+        import re
+        lines, out, fields = self.now.decode("cp1252").split("\r\n"), [], []
+        for line in lines:
+            parts = line.split("\t")
+            if parts[0] == "%F":
+                fields = parts
+            if parts[0] == "%R" and "target_end_date" in fields:
+                i = fields.index("target_end_date")
+                parts[i] = re.sub(r"^2026", "2027", parts[i])
+            out.append("\t".join(parts))
+        drifted = "\r\n".join(out).encode("cp1252")
+        api = app.Api()
+        d = api.open_dropped("update.xer", self.b64(drifted))
+        missed = lambda d: next(c for c in d["checks"] if c["n"] == 11)
+        self.assertEqual(missed(d)["status"], "na", "no planned date falls before the data date any more")
+        self.assertIsNone(d["baseline"])
+        d = api._set_baseline("baseline.xer", (core.sample_path().parent / "riverside-community-center-baseline.xer").read_bytes())
+        self.assertEqual(missed(d)["status"], "fail")
+        self.assertEqual((d["baseline"]["matched"], d["baseline"]["dropped"]), (74, []))
+        self.assertIsNotNone(app.Api().open_dropped("update.xer", self.b64(drifted))["baseline"], "remembered for next time")
+        self.assertIsNone(api.clear_baseline()["baseline"])
+
+    def test_driving_path(self):
+        d = core.analyze(core.sample_path())
+        self.assertGreater(len(d["driving"]), 5)
+        self.assertEqual(d["driving"][-1]["finish"], d["stats"]["forecast_finish"])
+        starts = [t["start"] for t in d["driving"]]
+        self.assertEqual(starts, sorted(starts))
+
+    def test_names_that_look_like_formulas(self):
+        from openpyxl import load_workbook
+        api = app.Api()
+        d = api.open_dropped("x.xer", self.b64(self.now.replace(b"Brick veneer", b"=SUM(1,2)")))
+        for path in (api.save_excel(d["path"])["path"], api.save_fixes()["path"]):
+            for ws in load_workbook(path).worksheets:
+                self.assertFalse([c.value for r in ws.iter_rows() for c in r if c.data_type == "f"])

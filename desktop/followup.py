@@ -66,8 +66,10 @@ def compare(new: dict, old: dict) -> dict:
     moved = (fn - fo).days if fo and fn else None
 
     # activities: finished since, and the biggest moves in forecast finish
-    told = {t.code: t for t in load_xer(Path(old["path"]).read_bytes()).tasks}
-    tnew = load_xer(Path(new["path"]).read_bytes()).tasks
+    told = {t.code: t for t in load_xer(Path(old["path"]).read_bytes(), old["project_id"]).tasks}
+    tnew = load_xer(Path(new["path"]).read_bytes(), new["project_id"]).tasks
+    was_path, now_path = [t["code"] for t in old["driving"]], [t["code"] for t in new["driving"]]
+    finished = {t.code for t in tnew if t.actual_finish}
     done = [t for t in tnew if t.actual_finish and t.code in told and not told[t.code].actual_finish]
     slips = []
     for t in tnew:
@@ -85,23 +87,48 @@ def compare(new: dict, old: dict) -> dict:
         "new": {"file": new["file"], "data_date": sn.get("data_date"), "passed": new["passed"], "finish": sn.get("forecast_finish")},
         "scored": new["scored"], "moved": moved, "margin": (must - fn).days if must and fn else None, "must": sn.get("must_finish_by"),
         "fixed": fixed_n, "added": new_n, "checks": checks, "done": len(done), "slips": slips[:6],
+        "path_joined": [{"code": t["code"], "name": t["name"]} for t in new["driving"] if t["code"] not in was_path],
+        "path_left": [{"code": t["code"], "name": t["name"]} for t in old["driving"] if t["code"] not in now_path and t["code"] not in finished],
         "activities_added": added, "activities_removed": removed,
     }
 
 
 # ---------- the same project over several updates
 def snapshot(a: dict) -> dict:
-    return {"path": a["path"], "file": a["file"], "project": a["project"], "data_date": a["stats"].get("data_date"),
+    return {"path": a["path"], "file": a["file"], "project": a["project"], "project_id": a["project_id"], "data_date": a["stats"].get("data_date"),
             "finish": a["stats"].get("forecast_finish"), "must": a["stats"].get("must_finish_by"), "passed": a["passed"],
             "scored": a["scored"], "counts": {str(c["n"]): c["count"] for c in a["checks"]},
             "status": {str(c["n"]): c["status"] for c in a["checks"]}}
+
+
+def same_project(a: list[str], b: list[str]) -> bool:
+    """Whether two files are updates of one project, going by activity IDs.
+
+    P6 won't let two projects share a project ID, so each monthly copy has a new one. Activity IDs carry over."""
+    A, B = set(a), set(b)
+    return bool(A and B) and len(A & B) / min(len(A), len(B)) >= 0.5
+
+
+def key_for(a: dict, s: dict) -> str:
+    """The name this project's history is kept under: the first one Keystone saw it with."""
+    codes = s.setdefault("codes", {})
+    if a["project"] in codes and same_project(codes[a["project"]], a["codes"]):
+        return a["project"]
+    best = max(codes, key=lambda k: len(set(codes[k]) & set(a["codes"])), default=None)
+    if best and same_project(codes[best], a["codes"]):
+        return best
+    name, n = a["project"], 2
+    while name in codes:  # a different project that happens to have the same name
+        name, n = f"{a['project']} ({n})", n + 1
+    return name
 
 
 def remember(a: dict) -> list[dict]:
     """Adds this update to the project's history (one entry per data date) and returns the history, oldest first."""
     s = core.load_settings()
     hist = s.setdefault("history", {})
-    key = a["project"]
+    key = key_for(a, s)
+    s["codes"][key] = a["codes"]
     rows = [r for r in hist.get(key, []) if r["data_date"] != a["stats"].get("data_date")]
     rows.append(snapshot(a))
     rows.sort(key=lambda r: r["data_date"] or "")
@@ -110,15 +137,16 @@ def remember(a: dict) -> list[dict]:
     return hist[key]
 
 
-def history(project: str) -> list[dict]:
-    rows = core.load_settings().get("history", {}).get(project, [])
+def history(a: dict) -> list[dict]:
+    s = core.load_settings()
+    rows = s.get("history", {}).get(key_for(a, s), [])
     return [r for r in rows if Path(r["path"]).exists()]
 
 
 def previous(a: dict) -> dict | None:
     """The latest earlier update of the same project that Keystone has seen and can still open."""
     dd = a["stats"].get("data_date") or ""
-    earlier = [r for r in history(a["project"]) if (r["data_date"] or "") < dd]
+    earlier = [r for r in history(a) if (r["data_date"] or "") < dd]
     return earlier[-1] if earlier else None
 
 
@@ -192,6 +220,10 @@ def save_fix_lists(a: dict) -> str:
                 c.alignment = Alignment(wrap_text=True, vertical="top")
         s.freeze_panes = "A2"
     for sheet in wb.worksheets:
+        for row in sheet.iter_rows():
+            for c in row:
+                if c.data_type == "f":  # text that starts with "=" is not a formula
+                    c.data_type = "s"
         for c in sheet[1]:
             c.font, c.fill = head
     ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 40, 18
@@ -220,6 +252,10 @@ def review(a: dict, cmp: dict | None = None) -> str:
                    else f"{plural(-gap, 'day')} after the {nice(s['must_finish_by'])} deadline."))
     elif fin:
         p1.append(f"It forecasts finishing on {nice(s['forecast_finish'])}.")
+    b = a.get("baseline")
+    if b and fin and _d(b.get("finish")):
+        gap = (fin - _d(b["finish"])).days
+        p1.append("That is " + ("the same day as the baseline." if not gap else f"{plural(abs(gap), 'day')} {'later' if gap > 0 else 'earlier'} than the baseline finish of {nice(b['finish'])}."))
     if cmp:
         mv = cmp["moved"]
         p1.append(f"Since the {month_of(cmp['old']['data_date'])} update, the forecast finish has " +
@@ -243,4 +279,11 @@ def review(a: dict, cmp: dict | None = None) -> str:
                          "and critical path results more reliable.")
     else:
         paras.append("No check fails, so the logic, constraints and dates can be relied on for this update's forecast.")
+    drive = [t for t in a.get("driving", []) if not t["milestone"]]
+    if drive:
+        names = [t["name"] for t in drive[:3]]
+        paras.append(f"The finish is driven by a chain of {plural(len(drive), 'activity', 'activities')}, starting with "
+                     + (", then ".join(names)) + (", and so on." if len(drive) > 3 else "."))
+    if not b:
+        paras.append("Baseline figures use the planned dates in the update, because P6 exports don't include baselines.")
     return "\n\n".join(paras)

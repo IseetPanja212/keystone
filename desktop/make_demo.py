@@ -23,6 +23,7 @@ extra = {
     "fixes": {"areas": [dict(a, text=followup.fix_text(d["project"], a, d["stats"]["data_date"])) for a in areas]},
     "review": {"text": followup.review(d, cmp)},
 }
+del d["codes"]  # only Python needs these
 d["path"] = d["file"]  # no local paths in the repo
 d["updates"], d["previous"] = len(hist), {"file": old["file"], "data_date": old["stats"]["data_date"]}
 d["demo"] = json.loads(json.dumps(extra, default=str).replace(str(core.sample_path().parent), "samples"))

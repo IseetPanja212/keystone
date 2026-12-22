@@ -5,6 +5,7 @@ The window is a WebView2 page (ui/); this file answers its calls.
 """
 from __future__ import annotations
 
+import base64
 import os
 import subprocess
 import sys
@@ -38,11 +39,55 @@ class Api:
         name = Path(path).name
         try:
             d = core.analyze(path, project_id)
+            base = self._baseline(d)
+            if base:
+                d = core.analyze(path, project_id, base)
         except Exception as e:  # noqa: BLE001
             return _fail(e, name)
         d["recent"] = core.remember(d["path"], d["project"], d["stats"]["activities"])
         self.current = d
-        return dict(d, **self._extras(d))
+        return {k: v for k, v in dict(d, **self._extras(d)).items() if k != "codes"}
+
+    # ---------- baselines
+    def _baseline(self, d: dict) -> str | None:
+        s = core.load_settings()
+        p = s.get("baselines", {}).get(followup.key_for(d, s))
+        return p if p and Path(p).exists() else None
+
+    def _set_baseline(self, name: str, data: bytes) -> dict:
+        d = self.current
+        if not d:
+            return {"error": "Open a schedule first."}
+        try:
+            base = core.load_xer(data)
+        except Exception as e:  # noqa: BLE001
+            return _fail(e, name)
+        if not followup.same_project([t.code for t in base.tasks], d["codes"]):
+            return {"error": f"{name} doesn't look like a baseline of this project. Fewer than half the activity IDs match."}
+        s = core.load_settings()
+        s.setdefault("baselines", {})[followup.key_for(d, s)] = str(core.keep_file(name, data))
+        core.save_settings(s)
+        return self._open(d["path"], d["project_id"])
+
+    def baseline_dialog(self):
+        import webview
+        files = self.window.create_file_dialog(webview.OPEN_DIALOG, file_types=("Primavera P6 export (*.xer)", "All files (*.*)"))
+        return self._set_baseline(Path(files[0]).name, Path(files[0]).read_bytes()) if files else None
+
+    def clear_baseline(self) -> dict:
+        d, s = self.current, core.load_settings()
+        s.get("baselines", {}).pop(followup.key_for(d, s), None)
+        core.save_settings(s)
+        return self._open(d["path"], d["project_id"])
+
+    def open_dropped(self, name: str, data: str) -> dict:
+        """A file dropped on the window, as base64. The page isn't told where the file lives, so Keystone keeps a copy."""
+        raw = base64.b64decode(data)
+        try:
+            core.load_xer(raw)
+        except Exception as e:  # noqa: BLE001
+            return _fail(e, name)
+        return self._open(str(core.keep_file(name, raw)))
 
     def _extras(self, d: dict) -> dict:
         hist = followup.remember(d)
@@ -54,17 +99,18 @@ class Api:
         d = self.current
         if not d:
             return {"error": "Open a schedule first."}
+        old_id = None
         if not old_path:
             prev = followup.previous(d)
             if not prev:
                 return {"none": True}
-            old_path = prev["path"]
+            old_path, old_id = prev["path"], prev.get("project_id")
         try:
-            old = core.analyze(old_path)
+            old = core.analyze(old_path, old_id, self._baseline(d))
         except Exception as e:  # noqa: BLE001
             return _fail(e, Path(old_path).name)
-        if old["project"] != d["project"]:
-            return {"error": f"{old['file']} is a different project ({old['project']}). Pick an earlier update of {d['project']}."}
+        if not followup.same_project(old["codes"], d["codes"]):
+            return {"error": f"{old['file']} looks like a different project ({old['project']}): fewer than half the activity IDs match. Pick another update of {d['project']}."}
         if (old["stats"].get("data_date") or "") > (d["stats"].get("data_date") or ""):
             old, new = d, old
         else:
@@ -80,7 +126,7 @@ class Api:
     def trend(self) -> dict:
         if not self.current:
             return {"error": "Open a schedule first."}
-        return followup.trend(followup.history(self.current["project"]), self.current["checks"])
+        return followup.trend(followup.history(self.current), self.current["checks"])
 
     def fixes(self) -> dict:
         d = self.current
@@ -99,7 +145,7 @@ class Api:
         cmp = None
         if prev:
             try:
-                cmp = followup.compare(d, core.analyze(prev["path"]))
+                cmp = followup.compare(d, core.analyze(prev["path"], prev.get("project_id"), self._baseline(d)))
             except Exception:  # noqa: BLE001
                 cmp = None
         return {"text": followup.review(d, cmp)}
@@ -113,7 +159,7 @@ class Api:
     def get_state(self) -> dict:
         s = core.load_settings()
         start = self._open(self.start) if self.start else None
-        return {"theme": s.get("theme", "system"), "system": core.system_theme(), "recent": s.get("recent", []), "start": start}
+        return {"theme": s.get("theme", "system"), "system": core.system_theme(), "recent": [r for r in s.get("recent", []) if Path(r["path"]).exists()], "start": start}
 
     def open_dialog(self):
         import webview
@@ -137,7 +183,7 @@ class Api:
 
     def save_excel(self, path: str, project_id: str | None = None) -> dict:
         try:
-            return {"path": core.save_excel(path, project_id)}
+            return {"path": core.save_excel(path, project_id, self._baseline(self.current) if self.current else None)}
         except Exception as e:  # noqa: BLE001
             return _fail(e, Path(path).name)
 
