@@ -3,7 +3,7 @@
 Copy each answer into the matching box in Partner Center.
 
 ## Name
-First choice: **Keystone**. If it's taken: Keystone Schedule, Keystone Checks. The Store rejects names with extra keywords in them, so keep it short.
+Reserved: **Keystone Schedule**
 
 ## Pricing and availability
 All markets, public, **Free**.
@@ -34,7 +34,7 @@ Upload `Keystone.msix`. Desktop only.
 **Description**
 
 ```
-Keystone reads a schedule exported from Primavera P6 (a .xer file) and runs the DCMA 14-point assessment on it. Every check that fails lists the activities behind it, explains why it matters and says how to fix it.
+Keystone Schedule reads a schedule exported from Primavera P6 (a .xer file) and runs the DCMA 14-point assessment on it. Every check that fails lists the activities behind it, explains why it matters and says how to fix it.
 
 You don't need Primavera on the same computer, only the exported file. No file handy? Press "Try the sample" to see a full result.
 
