@@ -1,0 +1,9 @@
+{
+ "exe": "Keystone.exe",
+ "description": "Checks a project schedule against the DCMA 14 points",
+ "fileTypes": [
+  ".xer"
+ ],
+ "fileTypeName": "xer",
+ "fileTypeDisplay": "Primavera P6 schedule export"
+}
