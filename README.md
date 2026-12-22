@@ -44,7 +44,11 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 
 ## Windows app
 
-[Download Keystone.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Keystone.exe), then drag a `.xer` file onto it, or double-click it and pick one. It writes an Excel report next to your file and opens it. You don't need to install anything, Python included. GitHub builds it from this code and test-runs it on Windows before publishing it.
+![Keystone for Windows showing the checks, the failing Logic check and a small Gantt chart of the activities behind it](docs/desktop-app.png)
+
+[Download Keystone.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Keystone.exe) and double-click it. Open or drop a P6 `.xer` export and the checks run in front of you. Click any check to see why it matters, how to fix it, and a small Gantt chart of the exact activities behind it. Save Excel report writes the full report next to your file. It follows your Windows light or dark setting, or pick Dark, Light or Sky in the corner. "Try the sample" shows it working before you have a file.
+
+You don't need to install anything, Python included. GitHub builds it from this code, then opens the real window on Windows and checks it before publishing.
 
 ## Python version
 
