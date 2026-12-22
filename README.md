@@ -1,10 +1,10 @@
 # Keystone: DCMA 14-point schedule checks for Primavera P6
 
-[![Tests](https://github.com/IseetPanja212/schedule-health-check/actions/workflows/tests.yml/badge.svg)](https://github.com/IseetPanja212/schedule-health-check/actions/workflows/tests.yml)
+[![Tests](https://github.com/IseetPanja212/keystone/actions/workflows/tests.yml/badge.svg)](https://github.com/IseetPanja212/keystone/actions/workflows/tests.yml)
 
 Drop in a Primavera P6 `.xer` file and get the DCMA 14-point schedule assessment. Every failed check lists the activities behind it, explains why it matters and says how to fix it. The file is read in your browser and never uploaded.
 
-**Try it:** https://iseetpanja212.github.io/schedule-health-check/ (there's a sample schedule if you don't have an XER handy)
+**Try it:** https://iseetpanja212.github.io/keystone/ (there's a sample schedule if you don't have an XER handy)
 
 ![Keystone results for the sample schedule](docs/screenshot.png)
 
@@ -46,7 +46,7 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 
 ![Keystone for Windows showing the checks, the failing Logic check and a small Gantt chart of the activities behind it](docs/desktop-app.png)
 
-[Download Keystone.exe](https://github.com/IseetPanja212/schedule-health-check/releases/latest/download/Keystone.exe) and double-click it. Open or drop a P6 `.xer` export and the checks run in front of you. Click any check to see why it matters, how to fix it, and a small Gantt chart of the exact activities behind it. Save Excel report writes the full report next to your file. It follows your Windows light or dark setting, or pick Dark, Light or Sky in the corner. "Try the sample" shows it working before you have a file.
+[Download Keystone.exe](https://github.com/IseetPanja212/keystone/releases/latest/download/Keystone.exe) and double-click it. Open or drop a P6 `.xer` export and the checks run in front of you. Click any check to see why it matters, how to fix it, and a small Gantt chart of the exact activities behind it. Save Excel report writes the full report next to your file. It follows your Windows light or dark setting, or pick Dark, Light or Sky in the corner. "Try the sample" shows it working before you have a file.
 
 After the check comes the monthly routine, so Keystone covers that too:
 

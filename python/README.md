@@ -1,6 +1,6 @@
 # schedule-health (Python)
 
-The same DCMA 14-point assessment as the [web version](https://iseetpanja212.github.io/schedule-health-check/), as a Python package and command-line tool. Useful for checking many schedules at once, or for adding a schedule quality gate to an automated process.
+The same DCMA 14-point assessment as the [web version](https://iseetpanja212.github.io/keystone/), as a Python package and command-line tool. Useful for checking many schedules at once, or for adding a schedule quality gate to an automated process.
 
 ```
 pip install ./python
