@@ -15,6 +15,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Desktop tests on Windows
+        working-directory: desktop
+        run: |
+          pip install openpyxl
+          python -m unittest discover -s tests -v
       - name: Build the app
         working-directory: desktop
         run: |

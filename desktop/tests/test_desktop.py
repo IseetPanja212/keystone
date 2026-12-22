@@ -116,3 +116,9 @@ class FollowUp(unittest.TestCase):
         self.assertIn("moved 3 days later", r)
         self.assertNotIn("((", r.replace(" ", ""))
         self.assertIn("Most of the fixes sit in Mechanical", self.f.review(self.new))
+
+
+class Clipboard(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows clipboard")
+    def test_copy_text(self):
+        self.assertTrue(core.copy_text("Copied by the Windows build check"))
