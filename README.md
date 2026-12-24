@@ -97,7 +97,6 @@ There's no build step and no dependencies.
 ```
 npm test                                          # unit tests (Node 20+)
 cd python && python -m unittest discover tests    # Python tests, including parity with the web version
-python3 tests/e2e.py                              # browser test (needs Playwright)
 ```
 
 The unit and Python tests run on every push through GitHub Actions.
