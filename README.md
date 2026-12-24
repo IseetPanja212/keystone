@@ -88,7 +88,7 @@ If you run LM Studio or Ollama, the tool can ask your local model to turn the re
 | `js/dcma.js` | The 14 checks, with the explanation and fix for each |
 | `js/cpm.js` | Working-day CPM: forward and backward pass, all four relationship types, lags, constraints and the critical path test |
 | `js/xlsx.js` | Excel export with no libraries |
-| `js/app.js` | The interface |
+| `try.html`, `web/` | The app in a browser tab. `try.html` is made from the app's own page by `tools/make-try.mjs`; `web/engine.js` gives the same answers as the Python side |
 
 There's no build step and no dependencies.
 
