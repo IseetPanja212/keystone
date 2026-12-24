@@ -46,7 +46,7 @@ These are the commonly published thresholds. GAO and DCMA both describe them as 
 
 ![Keystone for Windows showing the checks, the failing Logic check and a small Gantt chart of the activities behind it](docs/desktop-app.png)
 
-[Download Keystone.exe](https://github.com/IseetPanja212/keystone/releases/latest/download/Keystone.exe) and double-click it. Open or drop a P6 `.xer` export and the checks run in front of you. Click any check to see why it matters, how to fix it, and a small Gantt chart of the exact activities behind it. Save Excel report writes the full report next to your file. It follows your Windows light or dark setting, or pick Dark, Light or Sky in the corner. The first time you open it, a one-minute tour walks you through the sample schedule. It shows once, and "Take the one-minute tour" in the sidebar brings it back.
+**[Get Keystone from the Microsoft Store](https://apps.microsoft.com/detail/9NBTJ1FRGWX7)**. It's free, and it's called Keystone Schedule there. Open or drop a P6 `.xer` export and the checks run in front of you. Click any check to see why it matters, how to fix it, and a small Gantt chart of the exact activities behind it. Save Excel report writes the full report next to your file. It follows your Windows light or dark setting, or pick Dark, Light or Sky in the corner. The first time you open it, a one-minute tour walks you through the sample schedule. It shows once, and "Take the one-minute tour" in the sidebar brings it back.
 
 After the check comes the monthly routine, so Keystone covers that too:
 
